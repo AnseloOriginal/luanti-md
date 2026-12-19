@@ -1,4 +1,4 @@
-import { provisionTunnel, installCloudflared, tunnelStatus, removeTunnel } from '../tunnel.js';
+import { provisionTunnel, installCloudflared, tunnelStatus, removeTunnel, discoverCloudflare } from '../tunnel.js';
 
 export default async function tunnelRoutes(app) {
   app.get('/api/tunnel/status', async (req, reply) => {
@@ -6,7 +6,7 @@ export default async function tunnelRoutes(app) {
     catch (error) { return reply.code(502).send({ error: error.message }); }
   });
 
-  app.post('/api/tunnel/install', async (req, reply) => {
+  app.post('/api/tunnel/discover', async (req, reply) => {\n    try { return await discoverCloudflare(req.user, req.body?.apiToken); }\n    catch (error) { return reply.code(400).send({ error: error.message }); }\n  });\n\n  app.post('/api/tunnel/install', async (req, reply) => {
     try { return await installCloudflared(req.user); }
     catch (error) { return reply.code(400).send({ error: error.message }); }
   });

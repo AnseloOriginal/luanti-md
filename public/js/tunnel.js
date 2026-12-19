@@ -1,4 +1,4 @@
-import { el, add, toast, confirmDialog } from './dom.js';
+import { el, add, clear, toast, confirmDialog } from './dom.js';
 import { api } from './api.js';
 
 export default {
@@ -30,8 +30,33 @@ export default {
         install,
         setup),
       remove,
-      el('p', { class: 'sub' }, 'Create a Cloudflare API token with Account → Cloudflare Tunnel → Write (or Cloudflare One Connectors → Write), Zone → Zone → Read, and Zone → DNS → Edit. Your token is encrypted before it is stored and is never shown again. Two-factor authentication must be enabled first.'));
+      el('p', { class: 'sub' }, 'Create a Cloudflare API token with Account → Cloudflare Tunnel → Write (or Cloudflare One Connectors → Write), Account → Account Settings → Read, Zone → Zone → Read, and Zone → DNS → Edit. Your token is encrypted before it is stored and is never shown again. Two-factor authentication must be enabled first.'));
 
+    function selectAccount() {
+      account.value = accountPick.value;
+      clear(zonePick);
+      zonePick.append(el('option', { value: '' }, 'Choose detected zone'));
+      for (const item of detectedZones.filter(zone => zone.accountId === accountPick.value)) {
+        zonePick.append(el('option', { value: item.id }, item.name));
+      }
+      if (zonePick.options.length === 2) zonePick.selectedIndex = 1;
+      zone.value = zonePick.value;
+    }
+    async function discoverAccount() {
+      discover.disabled = true;
+      note.textContent = 'Checking Cloudflare account and zone access…';
+      try {
+        const result = await api('/tunnel/discover', { method: 'POST', body: { apiToken: token.value } });
+        clear(accountPick);
+        accountPick.append(el('option', { value: '' }, 'Choose detected account'));
+        for (const item of result.accounts) accountPick.append(el('option', { value: item.id }, item.name));
+        detectedZones = result.zones;
+        if (!result.accounts.length) throw new Error('No Cloudflare accounts were returned for this token.');
+        if (result.accounts.length === 1) { accountPick.selectedIndex = 1; selectAccount(); }
+        note.textContent = `Found ${result.accounts.length} account(s) and ${result.zones.length} zone(s). Choose the account and zone, or enter their IDs manually.`;
+      } catch (error) { note.textContent = error.message; }
+      finally { discover.disabled = false; }
+    }
     async function refresh() {
       try {
         const data = await api('/tunnel/status');

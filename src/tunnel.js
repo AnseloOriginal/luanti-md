@@ -40,6 +40,20 @@ function json(body) { return { method: 'POST', body: JSON.stringify(body) }; }
 function setting(key) { return getSetting('tunnel.' + key); }
 function save(key, value) { setSetting('tunnel.' + key, value); }
 
+export async function discoverCloudflare(username, apiToken) {
+  requireTwoFactor(username);
+  const token = String(apiToken || '').trim();
+  if (token.length < 20) throw new Error('Enter a Cloudflare API token first.');
+  const [accounts, zones] = await Promise.all([
+    cf(token, '/accounts?per_page=50'),
+    cf(token, '/zones?per_page=50'),
+  ]);
+  return {
+    accounts: (accounts || []).map(item => ({ id: item.id, name: item.name })),
+    zones: (zones || []).map(item => ({ id: item.id, name: item.name, accountId: item.account?.id })),
+  };
+}
+
 export async function provisionTunnel(username, input) {
   requireTwoFactor(username);
   const apiToken = String(input.apiToken || '').trim();
