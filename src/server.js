@@ -6,6 +6,7 @@ import { ensureAdmin, registerAuth } from './auth.js';
 import serversRoutes from './routes/servers.js';
 import logsRoutes from './routes/logs.js';
 import playersRoutes from './routes/players.js';
+import configRoutes from './routes/config.js';
 
 const app = Fastify({
   logger: { level: process.env.LOG_LEVEL || 'info' },
@@ -29,6 +30,7 @@ await registerAuth(app);
 await app.register(serversRoutes);
 await app.register(logsRoutes);
 await app.register(playersRoutes);
+await app.register(configRoutes);
 // ROUTES-END
 
 await app.register(fastifyStatic, { root: path.join(ROOT, 'public') });

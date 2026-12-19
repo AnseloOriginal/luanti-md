@@ -153,3 +153,9 @@ button.slot:hover { background: #3a6bcb; }
 .inline-form { display: flex; gap: 8px; max-width: 640px; }
 .inline-form .field { flex: 1; min-width: 0; width: auto; }
 .search { max-width: 320px; margin: 8px 0 12px; display: block; }
+
+/* ---------- settings editor ---------- */
+.editor { display: block; width: 100%; min-height: 55vh; resize: vertical; background: var(--paper); color: var(--ink); border: 2px solid var(--ink); padding: 12px 14px; font: 13px/1.5 var(--mono); tab-size: 4; }
+.editor:focus-visible { border-color: var(--lapis); outline-offset: 0; }
+.editor:disabled { opacity: 0.6; }
+.notice ul { margin: 6px 0 0; padding-left: 20px; }

@@ -1,0 +1,20 @@
+[Unit]
+Description=Luanti dashboard
+After=network.target
+
+[Service]
+User=luanti
+WorkingDirectory=/opt/luanti-md
+ExecStart=/usr/bin/node src/server.js
+Environment=HOST=127.0.0.1
+Environment=PORT=8080
+Environment=DASHBOARD_DATA=/var/lib/luanti-md
+Restart=always
+RestartSec=3
+# Do not enable NoNewPrivileges here: the dashboard calls "sudo systemctl" to control servers.
+PrivateTmp=true
+ProtectHome=read-only
+ReadWritePaths=/var/lib/luanti-md /home/luanti/.minetest
+
+[Install]
+WantedBy=multi-user.target

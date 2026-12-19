@@ -3,8 +3,9 @@ import { api, setUnauthorizedHandler } from './api.js';
 import overview, { stateText } from './overview.js';
 import logs from './logs.js';
 import players from './players.js';
+import config from './config.js';
 
-const TABS = [overview, players, logs];
+const TABS = [overview, players, logs, config];
 const app = document.getElementById('app');
 
 const S = { servers: [], serverId: null, tabId: 'overview', status: null, view: null, ui: null, timer: null, fast: 0, pending: false };

@@ -1,0 +1,12 @@
+# Example unit for a Luanti server, e.g. /etc/systemd/system/luanti-survival.service
+[Unit]
+Description=Luanti server (survival)
+After=network.target
+
+[Service]
+User=luanti
+ExecStart=/usr/games/luantiserver --world /home/luanti/.minetest/worlds/survival --config /home/luanti/.minetest/survival.conf --logfile /home/luanti/.minetest/debug.txt
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
