@@ -160,7 +160,7 @@ export async function registerAuth(app) {
     try { setPassword(req.user, String(next || '')); }
     catch (error) { return reply.code(400).send({ error: error.message }); }
     for (const [token, session] of sessions) if (session.user === req.user) sessions.delete(token);
-    reply.header('Set-Cookie', cookieHeader('', 0, req.protocol === 'https'));
+    reply.header('Set-Cookie', cookieHeader('', 0, cookieIsSecure(req)));
     return { ok: true, reauthenticate: true };
   });
   const cleanup = setInterval(() => {
