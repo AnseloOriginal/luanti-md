@@ -41,7 +41,7 @@ export default {
     async function removeServer(){
       const ok=await confirmDialog({title:'Remove this server from the dashboard?',body:'This does not delete any world files or stop the Luanti service.',confirmLabel:'Remove server',danger:true});
       if(ok===null)return;
-      try{await api('/servers/'+encodeURIComponent(ctx.server.id),{method:'DELETE'});toast('Server removed');location.hash='#/setup';}
+      try{await api('/servers/'+encodeURIComponent(ctx.server.id),{method:'DELETE'});await ctx.refreshServers();toast('Server removed');location.hash='#/setup';}
       catch(error){toast(error.message,'bad');}
     }
     api('/servers/'+encodeURIComponent(ctx.server.id)+'/settings').then(({server})=>{

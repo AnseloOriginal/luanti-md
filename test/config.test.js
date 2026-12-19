@@ -10,9 +10,10 @@ const config = await import('../src/config.js');
 
 test('server records are stored in SQLite and can be updated/removed', () => {
   assert.deepEqual(config.getServers(), []);
-  const input = { id:'test-world', name:'Test World', worldDir:'/srv/luanti/worlds/test', unit:'luanti-test.service', systemd:'system', configFile:'/srv/luanti/test.conf', logFile:'/srv/luanti/debug.txt' };
+  const input = { id:'test-world', name:'Test World', worldDir:'/srv/luanti/worlds/test', modsDir:'/opt/luanti/luanti/mods', unit:'luanti-test.service', systemd:'system', configFile:'/srv/luanti/test.conf', logFile:'/srv/luanti/debug.txt' };
   config.saveServer(input);
-  assert.equal(config.getServer('test-world').name, 'Test World');
+  assert.equal(config.getServer('test-world').name, 'Test World'); 
+  assert.equal(config.getServer('test-world').modsDir, '/opt/luanti/luanti/mods');
   config.saveServer({ ...input, name:'Renamed' });
   assert.equal(config.getServers().length, 1);
   assert.equal(config.getServer('test-world').name, 'Renamed');

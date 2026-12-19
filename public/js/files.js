@@ -10,9 +10,9 @@ export default {
     const list = el('div', { class: 'file-list' });
     const editor = el('textarea', { class: 'editor', spellcheck: 'false', rows: 18, hidden: true });
     const save = el('button', { class: 'btn primary', type: 'button', hidden: true, onclick: saveFile }, 'Save file');
-    const upload = el('input', { type: 'file', multiple: true, hidden: true, onchange: uploadFiles });
+    const upload = el('input', { type: 'file', multiple: true, webkitdirectory: true, hidden: true, onchange: uploadFiles });
     const areaSelect = el('select',{class:'field',onchange:()=>{area=areaSelect.value;current='';load();}},el('option',{value:'world'},'World files'),...(ctx.server.modsDir?[el('option',{value:'mods'},'Server mods')]:[]));
-    const uploadBtn = el('button', { class: 'btn', type: 'button', onclick: () => upload.click() }, 'Upload files');
+    const uploadBtn = el('button', { class: 'btn', type: 'button', onclick: () => upload.click() }, 'Upload files or folder');
     const folderBtn = el('button', { class: 'btn', type: 'button', onclick: newFolder }, 'New folder');
     const back = el('button', { class: 'btn', type: 'button', onclick: () => { current = current.split('/').slice(0,-1).join('/'); load(); } }, 'Up one level');
     add(root, el('div', { class: 'log-bar' }, areaSelect, back, folderBtn, uploadBtn, upload, save), crumb, list, editor);
@@ -59,9 +59,17 @@ export default {
     async function uploadFiles() {
       for (const file of upload.files) {
         if (file.size > 20 * 1024 * 1024) { toast(`${file.name} exceeds 20 MB`, 'bad'); continue; }
+        const relative = file.webkitRelativePath || file.name;
+        const parts = relative.split('/').filter(part => part && part !== '.' && part !== '..');
+        const name = parts.pop() || file.name;
+        let targetParent = current;
+        for (const folder of parts) {
+          await api(`/servers/${serverId}/files/mkdir`, { method:'POST', body:{ path:targetParent, name:folder, area } });
+          targetParent = [targetParent,folder].filter(Boolean).join('/');
+        }
         const bytes = new Uint8Array(await file.arrayBuffer());
         let binary = ''; for (let i=0;i<bytes.length;i+=0x8000) binary += String.fromCharCode(...bytes.subarray(i,i+0x8000));
-        try { await api(`/servers/${serverId}/files/upload`, { method:'POST', body:{ path:current, name:file.name, data:btoa(binary), area } }); }
+        try { await api(`/servers/${serverId}/files/upload`, { method:'POST', body:{ path:targetParent, name, data:btoa(binary), area } }); }
         catch(e) { toast(`${file.name}: ${e.message}`, 'bad'); }
       }
       upload.value = ''; load();

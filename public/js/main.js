@@ -127,7 +127,7 @@ async function runAction(action){
   try{await api(`/servers/${S.serverId}/action`,{method:'POST',body:{action}});toast(action==='start'?'Starting server':action==='stop'?'Stopping server':'Restarting server');S.fast=12;}
   catch(e){toast(e.message,'bad');}finally{S.pending=false;await refreshStatus();}
 }
-async function refreshServers(){try{S.servers=(await api('/servers')).servers;}catch(e){if(e.status!==401)toast(e.message,'bad');}}
+async function refreshServers(){try{S.servers=(await api('/servers')).servers;if(S.page&&S.serverId){const current=S.servers.find(s=>s.id===S.serverId);if(current)S.page.title.textContent=current.name;renderRail();}return S.servers;}catch(e){if(e.status!==401)toast(e.message,'bad');return [];}}
 async function refreshStatus(){
   const id=S.serverId;if(!id)return;
   try{const st=await api(`/servers/${id}/status`);if(id!==S.serverId)return;S.status=st;updateHeader();renderRail();if(S.view?.update)S.view.update(st);}

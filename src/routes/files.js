@@ -75,7 +75,7 @@ export default async function fileRoutes(app) {
     if (!cleanName(name)) return reply.code(400).send({ error: 'Invalid folder name' });
     try {
       const target = await safeTarget(selectedRoot(req.fileServer, req.body.area), path.join(parent || '', name));
-      await fs.mkdir(target);
+      await fs.mkdir(target, { recursive: true });
       audit(req.user, req.fileServer.id, `folder created: ${path.relative(selectedRoot(req.fileServer, req.body.area),target)}`);
       return { ok: true };
     } catch (e) { return reply.code(400).send({ error: e.message }); }
