@@ -8,8 +8,9 @@ import files from './files.js';
 import manage from './manage.js';
 import tunnel from './tunnel.js';
 import backups from './backups.js';
+import contentdb from './contentdb.js';
 
-const TABS = [overview, players, logs, config, files, backups, manage, tunnel];
+const TABS = [overview, players, logs, config, files, contentdb, backups, manage, tunnel];
 const app = document.getElementById('app');
 const S = { servers: [], serverId: null, tabId: 'overview', status: null, view: null, ui: null, timer: null, fast: 0, pending: false };
 setUnauthorizedHandler(() => showLogin());
