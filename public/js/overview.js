@@ -1,4 +1,4 @@
-import { el, clear, formatDuration } from './dom.js';
+import { el, add, clear, formatDuration } from './dom.js';
 
 const STATE_TEXT = {
   active: 'Running',
@@ -55,8 +55,9 @@ export default {
         el('dd', {}, live && maxLag != null ? `${maxLag.toFixed(2)} s` : 'Unknown'),
       );
 
-      body.append(
-        ...[
+      add(
+        body,
+        [
         svc.error ? el('p', { class: 'notice bad' }, svc.error) : null,
         el(
           'section',
@@ -77,7 +78,7 @@ export default {
               ),
             )
           : null,
-        ].filter(Boolean),
+        ],
       );
     }
 

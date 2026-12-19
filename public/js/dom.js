@@ -69,3 +69,19 @@ export function formatDuration(sec) {
   if (m) return `${m}m ${sec % 60}s`;
   return `${sec}s`;
 }
+
+export function timeAgo(iso) {
+  if (!iso) return 'Never';
+  const sec = Math.round((Date.now() - new Date(iso).getTime()) / 1000);
+  if (sec < 60) return 'Just now';
+  if (sec < 3600) return `${Math.floor(sec / 60)} min ago`;
+  if (sec < 86400) return `${Math.floor(sec / 3600)} h ago`;
+  if (sec < 86400 * 60) return `${Math.floor(sec / 86400)} days ago`;
+  return new Date(iso).toLocaleDateString();
+}
+
+/** Like parent.append, but skips null/false entries so conditional children do not print "null". */
+export function add(parent, ...kids) {
+  parent.append(...kids.flat().filter((k) => k != null && k !== false));
+  return parent;
+}

@@ -47,7 +47,8 @@ export async function readBridge(server) {
 export async function serverSummary(server, service) {
   const conf = await readConf(server);
   const bridge = await readBridge(server);
-  const live = bridge && bridge.fresh && service.state === 'active';
+  // Servers without a systemd unit (tmux, Docker...) are judged by the bridge heartbeat alone.
+  const live = bridge && bridge.fresh && (service.state === 'active' || service.state === 'unmanaged');
   return {
     id: server.id,
     name: server.name,

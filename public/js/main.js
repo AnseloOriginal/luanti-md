@@ -2,8 +2,9 @@ import { el, clear, toast, confirmDialog } from './dom.js';
 import { api, setUnauthorizedHandler } from './api.js';
 import overview, { stateText } from './overview.js';
 import logs from './logs.js';
+import players from './players.js';
 
-const TABS = [overview, logs];
+const TABS = [overview, players, logs];
 const app = document.getElementById('app');
 
 const S = { servers: [], serverId: null, tabId: 'overview', status: null, view: null, ui: null, timer: null, fast: 0, pending: false };

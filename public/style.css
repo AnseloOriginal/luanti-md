@@ -69,7 +69,7 @@ a { color: var(--lapis); }
 .tab[aria-current="page"] { color: var(--ink); border-bottom-color: var(--lapis); }
 
 /* ---------- controls ---------- */
-.btn { font: inherit; font-weight: 600; padding: 7px 16px; border: 2px solid var(--ink); background: var(--paper); color: var(--ink); cursor: pointer; box-shadow: var(--bevel); }
+.btn { white-space: nowrap; font: inherit; font-weight: 600; padding: 7px 16px; border: 2px solid var(--ink); background: var(--paper); color: var(--ink); cursor: pointer; box-shadow: var(--bevel); }
 .btn:hover:not(:disabled) { background: #fff; }
 .btn:active:not(:disabled) { box-shadow: inset 3px 3px 0 rgb(0 0 0 / 0.18); }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -139,3 +139,17 @@ button.slot:hover { background: #3a6bcb; }
 .log-line { white-space: pre-wrap; word-break: break-word; }
 .log-line.warn { color: #efc66a; }
 .log-line.error { color: #ff9b90; }
+
+/* ---------- tables and forms ---------- */
+.table-wrap { overflow-x: auto; background: var(--paper); border: 2px solid var(--ink); }
+.tbl { width: 100%; border-collapse: collapse; }
+.tbl th, .tbl td { text-align: left; padding: 8px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.tbl thead th { font-size: 0.88rem; color: var(--ink-2); font-weight: 600; background: #eef0ea; }
+.tbl tbody th { font-weight: 650; }
+.tbl tbody tr:last-child > * { border-bottom: 0; }
+.privs { color: var(--ink-2); max-width: 420px; }
+.tbl td.row-actions { white-space: nowrap; text-align: right; }
+.row-actions .btn + .btn { margin-left: 6px; }
+.inline-form { display: flex; gap: 8px; max-width: 640px; }
+.inline-form .field { flex: 1; min-width: 0; width: auto; }
+.search { max-width: 320px; margin: 8px 0 12px; display: block; }

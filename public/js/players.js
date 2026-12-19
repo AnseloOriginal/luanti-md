@@ -1,0 +1,170 @@
+import { el, add, clear, toast, confirmDialog, formatDuration, timeAgo } from './dom.js';
+import { api } from './api.js';
+
+const SHOW_LIMIT = 200;
+
+function table(headers, rows, emptyText) {
+  if (!rows.length) return el('p', { class: 'sub' }, emptyText);
+  return el(
+    'div',
+    { class: 'table-wrap' },
+    el('table', { class: 'tbl' }, el('thead', {}, el('tr', {}, headers.map((h) => el('th', { scope: 'col' }, h)))), el('tbody', {}, rows)),
+  );
+}
+
+export default {
+  id: 'players',
+  label: 'Players',
+  mount(root, ctx) {
+    const id = ctx.server.id;
+    let data = null;
+    let timer = null;
+    let search = '';
+    let destroyed = false;
+
+    const body = el('div');
+    root.append(body);
+
+    async function act(path, payload, doneText, delay = 1800) {
+      try {
+        await api(`/servers/${id}${path}`, { method: 'POST', body: payload });
+        toast(doneText);
+        setTimeout(load, delay); // the mod applies commands every ~2 seconds
+      } catch (e) {
+        toast(e.message, 'bad');
+      }
+    }
+
+    async function kick(p) {
+      const reason = await confirmDialog({ title: `Kick ${p.name}?`, body: 'They can rejoin right away. The reason is shown to them.', confirmLabel: 'Kick player', danger: true, input: { label: 'Reason', placeholder: 'Reason (optional)', maxlength: 200 } });
+      if (reason === null) return;
+      act(`/players/${encodeURIComponent(p.name)}/kick`, { reason }, `Kicked ${p.name}`);
+    }
+
+    async function ban(p) {
+      const ok = await confirmDialog({ title: `Ban ${p.name}?`, body: `Luanti bans by IP address (${p.address || 'unknown'}), so anyone sharing that address is blocked too.`, confirmLabel: 'Ban player', danger: true });
+      if (ok === null) return;
+      act(`/players/${encodeURIComponent(p.name)}/ban`, {}, `Banned ${p.name}`);
+    }
+
+    async function unban(entry) {
+      const target = entry.name || entry.ip;
+      const ok = await confirmDialog({ title: `Unban ${target}?`, confirmLabel: 'Unban' });
+      if (ok === null) return;
+      act('/unban', { target }, `Unbanned ${target}`);
+    }
+
+    const msgInput = el('input', { class: 'field', type: 'text', maxlength: 300, placeholder: 'Message to everyone in chat', 'aria-label': 'Broadcast message' });
+    const sayForm = el(
+      'form',
+      {
+        class: 'inline-form',
+        onsubmit: (e) => {
+          e.preventDefault();
+          const message = msgInput.value.trim();
+          if (!message) return;
+          msgInput.value = '';
+          act('/say', { message }, 'Message sent', 0);
+        },
+      },
+      msgInput,
+      el('button', { class: 'btn primary', type: 'submit' }, 'Send message'),
+    );
+
+    const searchInput = el('input', { class: 'field search', type: 'search', placeholder: 'Search players', 'aria-label': 'Search all players' });
+    const registeredBox = el('div');
+    searchInput.addEventListener('input', () => {
+      search = searchInput.value.trim().toLowerCase();
+      renderRegistered();
+    });
+
+    function renderRegistered() {
+      clear(registeredBox);
+      if (!data) return;
+      if (data.registeredError) {
+        registeredBox.append(el('p', { class: 'notice bad' }, data.registeredError));
+        return;
+      }
+      const online = new Set(data.online.map((p) => p.name));
+      const matching = data.registered.filter((p) => !search || p.name.toLowerCase().includes(search));
+      const rows = matching.slice(0, SHOW_LIMIT).map((p) =>
+        el(
+          'tr',
+          {},
+          el('th', { scope: 'row' }, p.name),
+          el('td', {}, online.has(p.name) ? 'Online now' : timeAgo(p.lastLogin)),
+          el('td', { class: 'privs' }, p.privs.length ? p.privs.join(', ') : 'None'),
+        ),
+      );
+      add(
+        registeredBox,
+        table(['Player', 'Last seen', 'Privileges'], rows, search ? 'No players match that search.' : 'No players have joined this world yet.'),
+        matching.length > SHOW_LIMIT ? el('p', { class: 'sub' }, `Showing ${SHOW_LIMIT} of ${matching.length}. Search to narrow the list.`) : null,
+      );
+    }
+
+    function render() {
+      clear(body);
+      if (!data) return;
+      const online = data.online;
+      const onlineRows = online.map((p) =>
+        el(
+          'tr',
+          {},
+          el('th', { scope: 'row' }, p.name),
+          el('td', {}, p.hp != null ? `${p.hp} HP` : ''),
+          el('td', {}, p.pos ? `${p.pos.x}, ${p.pos.y}, ${p.pos.z}` : ''),
+          el('td', {}, typeof p.rtt === 'number' ? `${Math.round(p.rtt * 1000)} ms` : ''),
+          el('td', {}, typeof p.connected === 'number' ? formatDuration(Math.round(p.connected)) : ''),
+          el('td', {}, p.address || ''),
+          el('td', { class: 'row-actions' }, el('button', { class: 'btn small', type: 'button', onclick: () => kick(p) }, 'Kick'), el('button', { class: 'btn small danger', type: 'button', onclick: () => ban(p) }, 'Ban')),
+        ),
+      );
+
+      add(
+        body,
+        !data.live ? el('p', { class: 'notice' }, 'Live player data is unavailable. Start the server with the dashboard_bridge mod enabled to see who is online and to kick, ban or message players.') : null,
+        el('section', { class: 'section' }, el('h2', {}, `Online now (${online.length})`), table(['Player', 'Health', 'Position', 'Ping', 'Connected', 'Address', ''], onlineRows, data.live ? 'Nobody is online.' : '')),
+        el('section', { class: 'section' }, el('h2', {}, 'Message everyone'), el('p', { class: 'sub' }, 'Appears in chat as [Server].'), sayForm),
+        el(
+          'section',
+          { class: 'section' },
+          el('h2', {}, `Banned (${data.bans.length})`),
+          table(
+            ['Player', 'IP address', ''],
+            data.bans.map((b) => el('tr', {}, el('th', { scope: 'row' }, b.name || 'Unknown'), el('td', {}, b.ip), el('td', { class: 'row-actions' }, el('button', { class: 'btn small', type: 'button', onclick: () => unban(b) }, 'Unban')))),
+            'No active bans.',
+          ),
+        ),
+        el('section', { class: 'section' }, el('h2', {}, `All players (${data.registered.length})`), searchInput, registeredBox),
+      );
+      renderRegistered();
+    }
+
+    async function load() {
+      if (destroyed) return;
+      try {
+        data = await api(`/servers/${id}/players`);
+        const keepFocus = document.activeElement === searchInput;
+        if (!keepFocus && !body.contains(document.activeElement)) render();
+        else if (body.contains(document.activeElement)) {
+          // Avoid rebuilding while the user types: refresh only the parts that do not hold focus.
+          renderRegistered();
+        }
+      } catch (e) {
+        if (e.status !== 401) toast(e.message, 'bad');
+      }
+    }
+
+    load();
+    timer = setInterval(() => { if (!document.hidden) load(); }, 5000);
+
+    return {
+      update() {},
+      destroy() {
+        destroyed = true;
+        clearInterval(timer);
+      },
+    };
+  },
+};
