@@ -44,6 +44,7 @@ async function rejectSymlinks(root, current = root) {
     const target = path.join(current, entry.name);
     if (entry.isSymbolicLink()) throw new Error(`Backup stopped: symbolic link found at ${path.relative(root, target)}. Remove or replace it before backing up.`);
     if (entry.isDirectory()) await rejectSymlinks(root, target);
+    else if (!entry.isFile()) throw new Error(`Backup stopped: unsupported filesystem entry at ${path.relative(root, target)}.`);
   }
 }
 
@@ -88,8 +89,8 @@ export async function listBackups(id) {
   await fs.mkdir(dir, { recursive: true, mode: 0o700 });
   const names = (await fs.readdir(dir)).filter(n => n.endsWith('.tar.gz') && !n.includes('/') && !n.includes('..'));
   const items = await Promise.all(names.map(async name => {
-    const st = await fs.stat(path.join(dir, name));
-    if (!st.isFile()) return null;
+    const st = await fs.lstat(path.join(dir, name));
+    if (!st.isFile() || st.isSymbolicLink()) return null;
     return { id: name, name, size: st.size, createdAt: st.mtime.toISOString() };
   }));
   return items.filter(Boolean).sort((a,b) => b.createdAt.localeCompare(a.createdAt));
@@ -100,8 +101,8 @@ export async function backupPath(id, name) {
   const dir = await fs.realpath(backupDir(id));
   const file = path.resolve(dir, name);
   if (path.dirname(file) !== dir) throw new Error('Invalid backup path');
-  const st = await fs.stat(file);
-  if (!st.isFile() || st.size > MAX_ARCHIVE_BYTES) throw new Error('Backup archive is invalid or exceeds the 20 GB restore limit');
+  const st = await fs.lstat(file);
+  if (!st.isFile() || st.isSymbolicLink() || st.size > MAX_ARCHIVE_BYTES) throw new Error('Backup archive is invalid or exceeds the 20 GB restore limit');
   return file;
 }
 
