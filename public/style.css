@@ -128,3 +128,14 @@ button.slot:hover { background: #3a6bcb; }
 @media (prefers-reduced-motion: no-preference) {
   .btn, .rail-link, .tab { transition: background-color 0.12s, color 0.12s; }
 }
+
+/* ---------- logs ---------- */
+.log-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; }
+.log-filter { width: 260px; }
+.log-level { width: auto; }
+.check { display: inline-flex; gap: 6px; align-items: center; font-weight: 600; }
+.log-state { color: var(--ink-2); margin-left: auto; }
+.log { height: min(62vh, 640px); overflow: auto; background: var(--slate); color: #d6dcd8; border: 2px solid var(--ink); padding: 10px 12px; font: 13px/1.45 var(--mono); }
+.log-line { white-space: pre-wrap; word-break: break-word; }
+.log-line.warn { color: #efc66a; }
+.log-line.error { color: #ff9b90; }
