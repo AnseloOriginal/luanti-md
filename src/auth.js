@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { isIP } from 'node:net';
 import { DATA_DIR, getUserRecord, getUserRecords, saveUserRecord, getTotpRecord, saveTotpRecord, removeTotpRecord, getSetting } from './config.js';
 import { encryptSecret, decryptSecret } from './secrets.js';
 import { newTotpSecret, totpUri, verifyTotp } from './totp.js';
@@ -72,6 +73,14 @@ function throttled(ip) {
   const attempt = attempts.get(ip);
   return Boolean(attempt && attempt.resetAt > Date.now() && attempt.count >= 10);
 }
+function clientIp(req) {
+  if (getSetting('tunnel.id')) {
+    const forwarded = String(req.headers['cf-connecting-ip'] || '').trim();
+    if (isIP(forwarded)) return forwarded;
+  }
+  return req.ip;
+}
+function cookieIsSecure(req) { return req.protocol === 'https' || Boolean(getSetting('tunnel.id')); }
 function recordFailure(ip) {
   const now = Date.now(), attempt = attempts.get(ip);
   if (!attempt || attempt.resetAt < now) attempts.set(ip, { count: 1, resetAt: now + 600000 });
@@ -95,7 +104,7 @@ export async function registerAuth(app) {
   });
   app.post('/api/login', async (req, reply) => {
     const { username, password } = req.body || {};
-    const name = String(username || ''), ip = req.ip;
+    const name = String(username || ''), ip = clientIp(req);
     if (throttled(ip)) return reply.code(429).send({ error: 'Too many attempts. Try again in a few minutes.' });
     const user = getUserRecord(name);
     const valid = verifyPassword(String(password || ''), user?.passwordHash || hashPassword('dummy-password-value')) && Boolean(user);
