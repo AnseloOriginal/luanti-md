@@ -9,8 +9,12 @@ A lightweight web dashboard for managing Luanti servers on Linux. It runs on the
 - Luanti configuration editor with backup and concurrent-edit protection
 - Cloudflare Tunnel setup, DNS routing, verified cloudflared installation and connector supervision (requires TOTP)
 - Dashboard-first server registration and editing with discovery of common world, config and systemd locations
-- SQLite-backed server registry and administrator credentials; existing `servers.json` and `users.json` are migrated automatically on first launch
-- Manual and scheduled compressed world backups, history, download, retention and safe restore (requires the Luanti service to be stopped for restore; a safety backup is made first)\n- World and server-mod file manager: browse, upload files or complete folders (20 MB per file), edit text files (2 MB), create folders and delete files
+- SQLite-backed server registry and administrator credentials; existing \`servers.json\` and \`users.json\` are migrated automatically on first launch
+- Manual and scheduled compressed world backups, history, download, retention and safe restore (requires the Luanti service to be stopped for restore; a safety backup is made first)
+- World and server-mod file manager: browse, upload files or complete folders (20 MB per file), edit text files (2 MB), create folders and delete files
+- ContentDB mod search and installation, including recursive hard-dependency resolution and staged multi-package installation
+- ContentDB release tracking in each installed mod's \`mod.conf\`, update checks and safe single-mod updates with rollback protection
+- Mod removal with hard-dependent checks; removed mod folders are retained in a hidden recovery directory inside the configured mods directory
 - Hashed administrator passwords and encrypted TOTP secrets stored in SQLite, rate limiting, CSRF header checks, HttpOnly sessions and audit log
 
 ## Requirements
@@ -21,20 +25,28 @@ A lightweight web dashboard for managing Luanti servers on Linux. It runs on the
 
 ## Install
 
-```bash
+\`\`\`bash
 git clone https://github.com/AnseloOriginal/luanti-md.git /opt/luanti-md
 cd /opt/luanti-md
 npm ci --omit=dev
 npm start
-```
+\`\`\`
 
-On first launch, a random admin password is printed once in the application log. Change it after signing in. The dashboard starts on `127.0.0.1:8080`.
+On first launch, a random admin password is printed once in the application log. Change it after signing in. The dashboard starts on \`127.0.0.1:8080\`.
 
 ## First setup
 
-Sign in, select **Discover installation**, and choose a detected world. If discovery cannot find it, enter the absolute world directory manually. A valid Luanti world contains `world.mt`. The server registry is stored in `data/dashboard.sqlite`; you do not need to edit JSON configuration files.
+Sign in, select **Discover installation**, and choose a detected world. If discovery cannot find it, enter the absolute world directory manually. A valid Luanti world contains \`world.mt\`. The server registry is stored in \`data/dashboard.sqlite\`; you do not need to edit JSON configuration files.
 
-Legacy `data/servers.json` is imported automatically if the SQLite registry is empty, then renamed to `servers.json.migrated`. Existing `users.json` credentials are also migrated and the old file is renamed to `users.json.migrated`. Keep backups until you confirm the migration.
+Legacy \`data/servers.json\` is imported automatically if the SQLite registry is empty, then renamed to \`servers.json.migrated\`. Existing \`users.json\` credentials are also migrated and the old file is renamed to \`users.json.migrated\`. Keep backups until you confirm the migration.
+
+## ContentDB and mod management
+
+Open the ContentDB tab for a registered server. Search for a mod and install it; the dashboard resolves hard dependencies recursively, checks installed mods and modpack-provided names, stages all downloads, and refuses to overwrite existing mod folders. The server must be stopped for installation, updates and removal.
+
+Mods installed through ContentDB have their package author, package name and release ID recorded in \`mod.conf\`, matching Luanti's ContentDB metadata convention. The dashboard checks those tracked packages for newer releases. Mods installed manually before this metadata was added remain visible and removable, but cannot be updated through ContentDB until reinstalled from ContentDB.
+
+Removal is blocked when another installed mod declares the target as a hard dependency. A removed folder is moved to \`.luanti-md-removed\` under the configured mods directory instead of being permanently deleted. Keep in mind that this recovery folder is not a Luanti mod folder and is not automatically restored by the dashboard.
 
 ## File manager
 
@@ -46,16 +58,16 @@ The dashboard account needs read/write access to the world directory, its siblin
 
 For local administration:
 
-```bash
+\`\`\`bash
 ssh -L 8080:127.0.0.1:8080 you@your-server
-```
+\`\`\`
 
-Then open `http://localhost:8080`. Enable two-factor authentication from the dashboard account menu before creating a public tunnel. The tunnel setup creates a remote Cloudflare Tunnel, configures the dashboard hostname and DNS CNAME, downloads a verified cloudflared binary, and supervises its connector alongside the dashboard process. The app creates `data/encryption.key` automatically; back it up securely alongside `data/dashboard.sqlite` because it protects authenticator and Cloudflare credentials. Keep the dashboard bound to localhost.
+Then open \`http://localhost:8080\`. Enable two-factor authentication from the dashboard account menu before creating a public tunnel. The tunnel setup creates a remote Cloudflare Tunnel, configures the dashboard hostname and DNS CNAME, downloads a verified cloudflared binary, and supervises its connector alongside the dashboard process. The app creates \`data/encryption.key\` automatically; back it up securely alongside \`data/dashboard.sqlite\` because it protects authenticator and Cloudflare credentials. Keep the dashboard bound to localhost.
 
 ## Deployment
 
-See `deploy/luanti-dashboard.service`. The service account should have least-privilege access to its data directory, selected worlds/configs/logs, and only the required systemd units.
+See \`deploy/luanti-dashboard.service\`. The service account should have least-privilege access to its data directory, selected worlds/configs/logs, and only the required systemd units.
 
 ## Not yet implemented
 
-Mod catalog/ContentDB management, resource monitoring and dashboard self-update/rollback. Scheduled backups and world restore are implemented; online backups are best-effort snapshots and may not be transactionally consistent while Luanti is writing to its database. These require separate tested stages; they are not implied by the current setup wizard.
+Resource monitoring and dashboard self-update/rollback. Scheduled backups and world restore are implemented; online backups are best-effort snapshots and may not be transactionally consistent while Luanti is writing to its database. These require separate tested stages; they are not implied by the current setup wizard.
