@@ -7,13 +7,404 @@ import yauzl from 'yauzl';
 import { getServer } from '../config.js';
 import { serviceStatus } from '../systemd.js';
 import { audit } from '../audit.js';
-const C='https://content.luanti.org', ID=/^[A-Za-z0-9_.-]{1,80}$/, valid=s=>typeof s==='string'&&ID.test(s);
-async function json(url){const r=await fetch(url,{headers:{'user-agent':'Luanti-Dashboard/0.1'},signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error('ContentDB HTTP '+r.status);return r.json();}
-function open(b){return new Promise((a,n)=>yauzl.fromBuffer(b,{lazyEntries:true,decodeStrings:true,validateEntrySizes:true},(e,z)=>e?n(e):a(z)));}
-function stream(z,e){return new Promise((a,n)=>z.openReadStream(e,(x,s)=>x?n(x):a(s)));}
-async function unpack(b,stage){const z=await open(b),seen=new Set();let count=0,total=0;try{await fs.mkdir(stage,{mode:0o750});await new Promise((resolve,reject)=>{z.on('error',reject);z.on('end',resolve);z.on('entry',async e=>{try{if(++count>1500)throw Error('Too many archive entries');const mode=(e.externalFileAttributes>>>16)&65535;if((mode&61440)===40960)throw Error('Symbolic links are forbidden');const n=String(e.fileName).replace(/\\/g,'/');if(!n||n.startsWith('/')||/^[A-Za-z]:/.test(n)||n.includes('\0'))throw Error('Unsafe archive path');const p=n.split('/').filter(Boolean);if(p.some(x=>x==='.'||x==='..'))throw Error('Path traversal in archive');if(!p.length){z.readEntry();return;}const key=p.join('/');if(seen.has(key))throw Error('Duplicate archive path');seen.add(key);if(e.uncompressedSize>48*1024*1024||(total+=e.uncompressedSize)>160*1024*1024)throw Error('Archive size limit exceeded');if(e.uncompressedSize>1048576&&e.compressedSize&&e.uncompressedSize/e.compressedSize>200)throw Error('Unsafe compression ratio');const dest=path.resolve(stage,...p),rel=path.relative(stage,dest);if(rel==='..'||rel.startsWith('..'+path.sep)||path.isAbsolute(rel))throw Error('Path escapes staging folder');if(n.endsWith('/'))await fs.mkdir(dest,{recursive:true,mode:0o750});else{await fs.mkdir(path.dirname(dest),{recursive:true,mode:0o750});await pipeline(await stream(z,e),createWriteStream(dest,{flags:'wx',mode:0o640}));}z.readEntry();}catch(x){reject(x);z.close();}});z.readEntry();});let root=stage,items=await fs.readdir(stage,{withFileTypes:true});if(items.length===1&&items[0].isDirectory())root=path.join(stage,items[0].name);let mod=path.basename(root);try{const conf=await fs.readFile(path.join(root,'mod.conf'),'utf8');mod=conf.match(/^\s*name\s*=\s*([A-Za-z0-9_.-]+)/m)?.[1]||mod;}catch{}if(!valid(mod))throw Error('No valid mod name found in archive');const payload=path.join(stage,'payload');if(root!==stage)await fs.rename(root,payload);else{await fs.mkdir(payload);for(const n of await fs.readdir(stage))if(n!=='payload')await fs.rename(path.join(stage,n),path.join(payload,n));}return {payload,mod};}catch(e){z.close();await fs.rm(stage,{recursive:true,force:true}).catch(()=>{});throw e;}}
-export default async function contentDbRoutes(app){
-app.get('/api/servers/:id/contentdb/search',async(req,reply)=>{if(!getServer(req.params.id))return reply.code(404).send({error:'Unknown server'});const q=String(req.query.q||'').trim().slice(0,100);if(!q)return {packages:[]};try{const a=await json(C+'/api/packages/?type=mod&q='+encodeURIComponent(q));return {packages:(Array.isArray(a)?a:[]).slice(0,40).map(p=>({author:p.author,name:p.name,title:p.title||p.name,description:p.short_description||'',release:p.release}))};}catch(e){return reply.code(502).send({error:e.message});}});
-app.get('/api/servers/:id/mods',async(req,reply)=>{const s=getServer(req.params.id);if(!s)return reply.code(404).send({error:'Unknown server'});if(!s.modsDir)return reply.code(409).send({error:'Configure the server mods directory first.'});try{const root=await fs.realpath(s.modsDir),a=await fs.readdir(root,{withFileTypes:true}),mods=[];for(const x of a){if(!x.isDirectory()||x.isSymbolicLink())continue;let title=x.name,author='';try{const c=await fs.readFile(path.join(root,x.name,'mod.conf'),'utf8');title=c.match(/^\s*title\s*=\s*(.+)$/m)?.[1]?.trim()||title;author=c.match(/^\s*author\s*=\s*(.+)$/m)?.[1]?.trim()||'';}catch{}mods.push({name:x.name,title,author});}return {mods};}catch(e){return reply.code(400).send({error:e.message});}});
-app.post('/api/servers/:id/contentdb/install',async(req,reply)=>{const s=getServer(req.params.id);if(!s)return reply.code(404).send({error:'Unknown server'});if(!s.modsDir)return reply.code(409).send({error:'Configure the server mods directory first.'});const {author,name,release}=req.body||{};if(!valid(author)||!valid(name)||!Number.isInteger(Number(release))||Number(release)<1)return reply.code(400).send({error:'Invalid ContentDB package.'});const st=await serviceStatus(s);if(['active','activating'].includes(st.state))return reply.code(409).send({error:'Stop the server before installing mods.'});let root;try{root=await fs.realpath(s.modsDir);if(!(await fs.stat(root)).isDirectory())throw Error('Not a directory');}catch(e){return reply.code(400).send({error:'Mods directory unavailable: '+e.message});}const stage=path.join(root,'.cdb-'+randomUUID());try{const dep=await json(C+'/api/packages/'+encodeURIComponent(author)+'/'+encodeURIComponent(name)+'/dependencies/?only_hard=1'),installed=await fs.readdir(root,{withFileTypes:true}),missing=[];for(const list of Object.values(dep||{}))for(const d of (Array.isArray(list)?list:[])){if(d.is_optional||installed.some(x=>x.isDirectory()&&x.name===d.name))continue;missing.push({name:d.name,providers:Array.isArray(d.packages)?d.packages:[]});}if(missing.length)return reply.code(409).send({error:'Install the hard dependencies first, then retry.',dependencies:missing});const res=await fetch(C+'/packages/'+encodeURIComponent(author)+'/'+encodeURIComponent(name)+'/releases/'+Number(release)+'/download/',{redirect:'follow',signal:AbortSignal.timeout(45000)});if(!res.ok)throw Error('ContentDB download HTTP '+res.status);const b=Buffer.from(await res.arrayBuffer());if(!b.length||b.length>32*1024*1024||b.length<4||(b.readUInt32LE(0)!==0x04034b50&&b.readUInt32LE(0)!==0x06054b50))throw Error('Invalid ZIP or package exceeds 32 MB');const result=await unpack(b,stage),dest=path.join(root,result.mod);try{await fs.lstat(dest);throw Error('Mod folder already exists; refusing to overwrite.');}catch(e){if(e.code!=='ENOENT')throw e;}await fs.rename(result.payload,dest);await fs.rm(stage,{recursive:true,force:true});audit(req.user,s.id,'ContentDB mod installed: '+author+'/'+name);return {ok:true,mod:result.mod};}catch(e){await fs.rm(stage,{recursive:true,force:true}).catch(()=>{});return reply.code(400).send({error:e.message||'Install failed'});}});
+
+const C = 'https://content.luanti.org';
+const ID = /^[A-Za-z0-9_.-]{1,80}$/;
+const valid = value => typeof value === 'string' && ID.test(value);
+const runningStates = new Set(['active', 'activating', 'deactivating']);
+
+async function json(url) {
+  const response = await fetch(url, {
+    headers: { 'user-agent': 'Luanti-Dashboard/0.2' },
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!response.ok) throw new Error('ContentDB HTTP ' + response.status);
+  return response.json();
+}
+function openZip(buffer) {
+  return new Promise((resolve, reject) => yauzl.fromBuffer(
+    buffer, { lazyEntries: true, decodeStrings: true, validateEntrySizes: true },
+    (error, zip) => error ? reject(error) : resolve(zip),
+  ));
+}
+function entryStream(zip, entry) {
+  return new Promise((resolve, reject) => zip.openReadStream(
+    entry, (error, stream) => error ? reject(error) : resolve(stream),
+  ));
+}
+async function unpack(buffer, stage) {
+  const zip = await openZip(buffer);
+  const seen = new Set();
+  let count = 0;
+  let total = 0;
+  try {
+    await fs.mkdir(stage, { mode: 0o750 });
+    await new Promise((resolve, reject) => {
+      zip.on('error', reject);
+      zip.on('end', resolve);
+      zip.on('entry', async entry => {
+        try {
+          if (++count > 1500) throw new Error('Too many archive entries');
+          const mode = (entry.externalFileAttributes >>> 16) & 65535;
+          if ((mode & 61440) === 40960) throw new Error('Symbolic links are forbidden');
+          const name = String(entry.fileName).replace(/\\/g, '/');
+          if (!name || name.startsWith('/') || /^[A-Za-z]:/.test(name) || name.includes('\0')) {
+            throw new Error('Unsafe archive path');
+          }
+          const parts = name.split('/').filter(Boolean);
+          if (parts.some(part => part === '.' || part === '..')) throw new Error('Path traversal in archive');
+          if (!parts.length) { zip.readEntry(); return; }
+          const key = parts.join('/');
+          if (seen.has(key)) throw new Error('Duplicate archive path');
+          seen.add(key);
+          if (entry.uncompressedSize > 48 * 1024 * 1024 || (total += entry.uncompressedSize) > 160 * 1024 * 1024) {
+            throw new Error('Archive size limit exceeded');
+          }
+          if (entry.uncompressedSize > 1048576 && entry.compressedSize && entry.uncompressedSize / entry.compressedSize > 200) {
+            throw new Error('Unsafe compression ratio');
+          }
+          const destination = path.resolve(stage, ...parts);
+          const relative = path.relative(stage, destination);
+          if (relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)) {
+            throw new Error('Path escapes staging folder');
+          }
+          if (name.endsWith('/')) {
+            await fs.mkdir(destination, { recursive: true, mode: 0o750 });
+          } else {
+            await fs.mkdir(path.dirname(destination), { recursive: true, mode: 0o750 });
+            await pipeline(await entryStream(zip, entry), createWriteStream(destination, { flags: 'wx', mode: 0o640 }));
+          }
+          zip.readEntry();
+        } catch (error) {
+          reject(error);
+          zip.close();
+        }
+      });
+      zip.readEntry();
+    });
+
+    let root = stage;
+    const items = await fs.readdir(stage, { withFileTypes: true });
+    if (items.length === 1 && items[0].isDirectory()) root = path.join(stage, items[0].name);
+    let mod = path.basename(root);
+    try {
+      const conf = await fs.readFile(path.join(root, 'mod.conf'), 'utf8');
+      mod = conf.match(/^\s*name\s*=\s*([A-Za-z0-9_.-]+)/m)?.[1] || mod;
+    } catch {}
+    if (!valid(mod)) throw new Error('No valid mod name found in archive');
+
+    const payload = path.join(stage, 'payload');
+    if (root !== stage) {
+      await fs.rename(root, payload);
+    } else {
+      await fs.mkdir(payload);
+      for (const name of await fs.readdir(stage)) {
+        if (name !== 'payload') await fs.rename(path.join(stage, name), path.join(payload, name));
+      }
+    }
+    return { payload, mod };
+  } catch (error) {
+    zip.close();
+    await fs.rm(stage, { recursive: true, force: true }).catch(() => {});
+    throw error;
+  }
+}
+async function downloadRelease(author, name, release) {
+  const response = await fetch(
+    C + '/packages/' + encodeURIComponent(author) + '/' + encodeURIComponent(name) +
+      '/releases/' + Number(release) + '/download/',
+    { redirect: 'follow', signal: AbortSignal.timeout(60000) },
+  );
+  if (!response.ok) throw new Error('ContentDB download HTTP ' + response.status);
+  const buffer = Buffer.from(await response.arrayBuffer());
+  if (!buffer.length || buffer.length > 32 * 1024 * 1024 || buffer.length < 4 ||
+      (buffer.readUInt32LE(0) !== 0x04034b50 && buffer.readUInt32LE(0) !== 0x06054b50)) {
+    throw new Error('Invalid ZIP or package exceeds 32 MB');
+  }
+  return buffer;
+}
+async function writePackageMetadata(folder, packageInfo, release) {
+  const file = path.join(folder, 'mod.conf');
+  let conf = '';
+  try { conf = await fs.readFile(file, 'utf8'); } catch {}
+  const values = { name: packageInfo.name, author: packageInfo.author, release: String(release) };
+  for (const [key, value] of Object.entries(values)) {
+    const line = key + ' = ' + value;
+    const pattern = new RegExp('^\\s*' + key + '\\s*=.*$', 'm');
+    if (pattern.test(conf)) conf = conf.replace(pattern, line);
+    else conf += (conf && !conf.endsWith('\n') ? '\n' : '') + line + '\n';
+  }
+  await fs.writeFile(file, conf, { mode: 0o640 });
+}
+async function readMod(folder, folderName) {
+  let conf = '';
+  try { conf = await fs.readFile(path.join(folder, 'mod.conf'), 'utf8'); } catch {}
+  const value = key => conf.match(new RegExp('^\\s*' + key + '\\s*=\\s*(.*)$', 'm'))?.[1]?.trim() || '';
+  const depends = (value('depends') || '').split(',').map(x => x.trim().replace(/\?$/, '')).filter(Boolean);
+  let legacy = [];
+  try {
+    legacy = (await fs.readFile(path.join(folder, 'depends.txt'), 'utf8'))
+      .split(/\r?\n/).map(x => x.trim()).filter(x => x && !x.startsWith('#') && !x.endsWith('?'));
+  } catch {}
+  return {
+    name: value('name') || folderName,
+    title: value('title') || folderName,
+    author: value('author'),
+    package: value('name') && value('author') ? value('author') + '/' + value('name') : '',
+    release: Number(value('release')) || 0,
+    depends: [...new Set([...depends, ...legacy])],
+  };
+}
+async function installedMods(root) {
+  const entries = await fs.readdir(root, { withFileTypes: true });
+  const mods = [];
+  const names = new Set();
+  for (const entry of entries) {
+    if (!entry.isDirectory() || entry.isSymbolicLink() || entry.name.startsWith('.')) continue;
+    const folder = path.join(root, entry.name);
+    const info = await readMod(folder, entry.name);
+    mods.push({ ...info, folder: entry.name });
+    names.add(info.name);
+    names.add(entry.name);
+    // A modpack may provide individual mods in its immediate child folders.
+    try {
+      for (const child of await fs.readdir(folder, { withFileTypes: true })) {
+        if (!child.isDirectory() || child.isSymbolicLink()) continue;
+        const childInfo = await readMod(path.join(folder, child.name), child.name);
+        if (await fs.access(path.join(folder, child.name, 'init.lua')).then(() => true, () => false)) {
+          names.add(childInfo.name);
+          names.add(child.name);
+        }
+      }
+    } catch {}
+  }
+  return { mods, names };
+}
+function packageParts(value) {
+  if (typeof value !== 'string') return null;
+  const parts = value.split('/');
+  return parts.length === 2 && valid(parts[0]) && valid(parts[1]) ? { author: parts[0], name: parts[1] } : null;
+}
+async function resolvePackages(rootPackage, installedNames) {
+  const ordered = [];
+  const visiting = new Set();
+  const visited = new Set();
+  const provided = new Set(installedNames);
+
+  async function visit(pkg) {
+    const key = pkg.author + '/' + pkg.name;
+    if (visited.has(key)) return;
+    if (visiting.has(key)) throw new Error('ContentDB dependency cycle detected at ' + key);
+    visiting.add(key);
+
+    const dependencyMap = await json(C + '/api/packages/' + encodeURIComponent(pkg.author) + '/' +
+      encodeURIComponent(pkg.name) + '/dependencies/?only_hard=1');
+    const dependencies = Object.values(dependencyMap || {}).flatMap(value => Array.isArray(value) ? value : []);
+    for (const dependency of dependencies) {
+      if (!dependency || dependency.is_optional || provided.has(dependency.name)) continue;
+      const candidates = (Array.isArray(dependency.packages) ? dependency.packages : [])
+        .map(packageParts).filter(Boolean);
+      if (!candidates.length) throw new Error('No ContentDB package provides required dependency: ' + dependency.name);
+      candidates.sort((a, b) => Number(b.name === dependency.name) - Number(a.name === dependency.name));
+      let selected = candidates[0];
+      const details = await json(C + '/api/packages/' + encodeURIComponent(selected.author) + '/' + encodeURIComponent(selected.name) + '/');
+      const provides = Array.isArray(details.provides) ? details.provides : [];
+      await visit({ ...selected, release: Number(details.release) });
+      provided.add(dependency.name);
+      provided.add(selected.name);
+      for (const item of provides) if (typeof item === 'string') provided.add(item);
+    }
+
+    visiting.delete(key);
+    visited.add(key);
+    const details = await json(C + '/api/packages/' + encodeURIComponent(pkg.author) + '/' + encodeURIComponent(pkg.name) + '/');
+    const release = Number(pkg.release || details.release);
+    if (!Number.isInteger(release) || release < 1) throw new Error('ContentDB did not provide a valid release for ' + key);
+    ordered.push({ author: pkg.author, name: pkg.name, release, provides: details.provides || [] });
+    provided.add(pkg.name);
+    for (const item of details.provides || []) if (typeof item === 'string') provided.add(item);
+  }
+  await visit(rootPackage);
+  return ordered;
+}
+async function assertStopped(server) {
+  const status = await serviceStatus(server);
+  if (runningStates.has(status.state)) throw new Error('Stop the Luanti server before changing mods.');
+}
+async function getModsRoot(server) {
+  if (!server.modsDir) throw new Error('Configure the server mods directory first.');
+  const root = await fs.realpath(server.modsDir);
+  if (!(await fs.stat(root)).isDirectory()) throw new Error('Mods path is not a directory');
+  return root;
+}
+
+export default async function contentDbRoutes(app) {
+  app.get('/api/servers/:id/contentdb/search', async (req, reply) => {
+    if (!getServer(req.params.id)) return reply.code(404).send({ error: 'Unknown server' });
+    const query = String(req.query.q || '').trim().slice(0, 100);
+    if (!query) return { packages: [] };
+    try {
+      const packages = await json(C + '/api/packages/?type=mod&q=' + encodeURIComponent(query));
+      return { packages: (Array.isArray(packages) ? packages : []).slice(0, 40).map(pkg => ({
+        author: pkg.author, name: pkg.name, title: pkg.title || pkg.name,
+        description: pkg.short_description || '', release: pkg.release,
+      })) };
+    } catch (error) {
+      return reply.code(502).send({ error: error.message });
+    }
+  });
+
+  app.get('/api/servers/:id/mods', async (req, reply) => {
+    const server = getServer(req.params.id);
+    if (!server) return reply.code(404).send({ error: 'Unknown server' });
+    try {
+      const root = await getModsRoot(server);
+      const { mods } = await installedMods(root);
+      const tracked = mods.filter(mod => mod.author && mod.name && mod.release > 0);
+      const updates = new Map();
+      await Promise.all(tracked.map(async mod => {
+        try {
+          const details = await json(C + '/api/packages/' + encodeURIComponent(mod.author) + '/' + encodeURIComponent(mod.name) + '/');
+          if (Number(details.release) > mod.release) updates.set(mod.folder, Number(details.release));
+        } catch {}
+      }));
+      return {
+        mods: mods.map(mod => ({
+          name: mod.folder, title: mod.title, author: mod.author,
+          package: mod.package, release: mod.release || null,
+          updateRelease: updates.get(mod.folder) || null,
+          tracked: Boolean(mod.package && mod.release),
+        })),
+      };
+    } catch (error) {
+      return reply.code(400).send({ error: error.message });
+    }
+  });
+
+  app.post('/api/servers/:id/contentdb/install', async (req, reply) => {
+    const server = getServer(req.params.id);
+    if (!server) return reply.code(404).send({ error: 'Unknown server' });
+    const { author, name, release } = req.body || {};
+    if (!valid(author) || !valid(name) || !Number.isInteger(Number(release)) || Number(release) < 1) {
+      return reply.code(400).send({ error: 'Invalid ContentDB package.' });
+    }
+    let root;
+    let stage;
+    const moved = [];
+    try {
+      await assertStopped(server);
+      root = await getModsRoot(server);
+      const current = await installedMods(root);
+      const packages = await resolvePackages({ author, name, release: Number(release) }, current.names);
+      stage = path.join(root, '.cdb-' + randomUUID());
+      await fs.mkdir(stage, { mode: 0o700 });
+      const prepared = [];
+      for (let index = 0; index < packages.length; index++) {
+        const pkg = packages[index];
+        const buffer = await downloadRelease(pkg.author, pkg.name, pkg.release);
+        const result = await unpack(buffer, path.join(stage, 'package-' + index));
+        await writePackageMetadata(result.payload, pkg, pkg.release);
+        const destination = path.join(root, result.mod);
+        try {
+          await fs.lstat(destination);
+          throw new Error('Mod folder already exists: ' + result.mod + '. Refusing to overwrite it.');
+        } catch (error) {
+          if (error.code !== 'ENOENT') throw error;
+        }
+        if (prepared.some(item => item.mod === result.mod)) throw new Error('Two packages would install to the same mod folder: ' + result.mod);
+        prepared.push({ ...result, destination, package: pkg });
+      }
+      for (const item of prepared) {
+        await fs.rename(item.payload, item.destination);
+        moved.push(item);
+      }
+      await fs.rm(stage, { recursive: true, force: true });
+      audit(req.user, server.id, 'ContentDB packages installed: ' + packages.map(pkg => pkg.author + '/' + pkg.name).join(', '));
+      return { ok: true, mod: prepared.at(-1)?.mod, installed: prepared.map(item => item.mod), dependencies: prepared.length - 1 };
+    } catch (error) {
+      for (const item of moved.reverse()) {
+        await fs.rename(item.destination, item.payload).catch(() => {});
+      }
+      if (stage) await fs.rm(stage, { recursive: true, force: true }).catch(() => {});
+      return reply.code(error.message.startsWith('Stop the Luanti') ? 409 : 400).send({ error: error.message || 'Install failed' });
+    }
+  });
+
+  app.post('/api/servers/:id/mods/:mod/update', async (req, reply) => {
+    const server = getServer(req.params.id);
+    if (!server) return reply.code(404).send({ error: 'Unknown server' });
+    const modName = req.params.mod;
+    if (!valid(modName)) return reply.code(400).send({ error: 'Invalid mod name' });
+    let stage;
+    let destination;
+    let previous;
+    try {
+      await assertStopped(server);
+      const root = await getModsRoot(server);
+      const current = await installedMods(root);
+      const mod = current.mods.find(item => item.folder === modName);
+      if (!mod) return reply.code(404).send({ error: 'Installed mod not found' });
+      if (!mod.author || !mod.name || !mod.release) return reply.code(409).send({ error: 'This mod has no ContentDB release metadata. Reinstall it from ContentDB to enable managed updates.' });
+      const details = await json(C + '/api/packages/' + encodeURIComponent(mod.author) + '/' + encodeURIComponent(mod.name) + '/');
+      const latest = Number(details.release);
+      if (!Number.isInteger(latest) || latest < 1) throw new Error('ContentDB did not return a valid latest release');
+      if (latest <= mod.release) return { ok: true, updated: false, release: mod.release };
+      stage = path.join(root, '.cdb-update-' + randomUUID());
+      const result = await unpack(await downloadRelease(mod.author, mod.name, latest), stage);
+      if (result.mod !== modName) throw new Error('The new release changes the installed mod folder name. Update was stopped to avoid removing the wrong folder.');
+      await writePackageMetadata(result.payload, { author: mod.author, name: mod.name }, latest);
+      destination = path.join(root, modName);
+      previous = path.join(stage, 'previous');
+      await fs.rename(destination, previous);
+      try {
+        await fs.rename(result.payload, destination);
+      } catch (error) {
+        await fs.rename(previous, destination);
+        throw error;
+      }
+      await fs.rm(stage, { recursive: true, force: true });
+      audit(req.user, server.id, 'ContentDB mod updated: ' + mod.author + '/' + mod.name + ' to release ' + latest);
+      return { ok: true, updated: true, mod: modName, release: latest };
+    } catch (error) {
+      if (stage) {
+        if (previous && destination) {
+          try { await fs.access(destination); } catch { await fs.rename(previous, destination).catch(() => {}); }
+        }
+        await fs.rm(stage, { recursive: true, force: true }).catch(() => {});
+      }
+      return reply.code(error.message.startsWith('Stop the Luanti') ? 409 : 400).send({ error: error.message || 'Update failed' });
+    }
+  });
+
+  app.delete('/api/servers/:id/mods/:mod', async (req, reply) => {
+    const server = getServer(req.params.id);
+    if (!server) return reply.code(404).send({ error: 'Unknown server' });
+    const modName = req.params.mod;
+    if (!valid(modName) || modName.startsWith('.')) return reply.code(400).send({ error: 'Invalid mod name' });
+    try {
+      await assertStopped(server);
+      const root = await getModsRoot(server);
+      const { mods } = await installedMods(root);
+      const target = mods.find(mod => mod.folder === modName);
+      if (!target) return reply.code(404).send({ error: 'Installed mod not found' });
+      const dependents = mods.filter(mod => mod.folder !== modName && mod.depends.includes(target.name)).map(mod => mod.folder);
+      if (dependents.length) return reply.code(409).send({
+        error: 'Cannot remove ' + target.name + '; installed mods depend on it.',
+        dependents,
+      });
+      const source = path.join(root, modName);
+      const stat = await fs.lstat(source);
+      if (!stat.isDirectory() || stat.isSymbolicLink() || path.dirname(await fs.realpath(source)) !== root) {
+        return reply.code(400).send({ error: 'Mod folder is not a safe direct child of the configured mods directory.' });
+      }
+      const trash = path.join(root, '.luanti-md-removed');
+      await fs.mkdir(trash, { recursive: true, mode: 0o700 });
+      const removed = path.join(trash, modName + '-' + Date.now() + '-' + randomUUID().slice(0, 8));
+      await fs.rename(source, removed);
+      audit(req.user, server.id, 'Mod removed (recoverable): ' + modName);
+      return { ok: true, removed: modName, recoverable: true };
+    } catch (error) {
+      return reply.code(error.message.startsWith('Stop the Luanti') ? 409 : 400).send({ error: error.message || 'Removal failed' });
+    }
+  });
 }
