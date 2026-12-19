@@ -14,7 +14,7 @@ export default {
     const worldZip = el('input', { type: 'file', accept: '.zip,application/zip', hidden: true, onchange: importWorld });
     const importWorldBtn = el('button', { class: 'btn', type: 'button', onclick: () => worldZip.click() }, 'Import world ZIP');
     const folderUpload = el('input', { type: 'file', multiple: true, webkitdirectory: true, hidden: true, onchange: uploadFiles });
-    const areaSelect = el('select', { class: 'field', onchange: () => { area = areaSelect.value; current = ''; load(); } },
+    const areaSelect = el('select', { class: 'field', onchange: () => { area = areaSelect.value; current = ''; importWorldBtn.hidden = area !== 'library'; load(); } },
       el('option', { value: 'world' }, 'World files'),
       el('option', { value: 'library' }, 'World library / Upload worlds'),
       ...(ctx.server.modsDir ? [el('option', { value: 'mods' }, 'Server mods')] : []));
@@ -22,7 +22,8 @@ export default {
     const folderUploadBtn = el('button', { class: 'btn', type: 'button', onclick: () => folderUpload.click() }, 'Upload folder');
     const folderBtn = el('button', { class: 'btn', type: 'button', onclick: newFolder }, 'New folder');
     const back = el('button', { class: 'btn', type: 'button', onclick: () => { current = current.split('/').slice(0, -1).join('/'); load(); } }, 'Up one level');
-    add(root, el('div', { class: 'log-bar' }, areaSelect, back, folderBtn, uploadBtn, folderUploadBtn, ...(area === 'library' ? [importWorldBtn, worldZip] : []), upload, folderUpload, save), crumb, list, editor);
+    importWorldBtn.hidden = true; worldZip.hidden = true;
+    add(root, el('div', { class: 'log-bar' }, areaSelect, back, folderBtn, uploadBtn, folderUploadBtn, importWorldBtn, worldZip, upload, folderUpload, save), crumb, list, editor);
 
     async function load() {
       opened = null; editor.hidden = true; save.hidden = true; clear(list);
