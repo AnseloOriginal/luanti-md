@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { DATA_DIR, getSetting, setSetting, deleteSetting, getTotpRecord } from './config.js';
+import { DATA_DIR, getSetting, setSetting, deleteSetting, getTotpRecord, settings } from './config.js';
 import { encryptSecret, decryptSecret } from './secrets.js';
 
 const API = 'https://api.cloudflare.com/client/v4';
@@ -75,7 +75,7 @@ export async function provisionTunnel(username, input) {
   await cf(apiToken, `/accounts/${encodeURIComponent(accountId)}/cfd_tunnel/${encodeURIComponent(created.id)}/configurations`, {
     method: 'PUT',
     body: JSON.stringify({ config: { ingress: [
-      { hostname, service: 'http://127.0.0.1:8080', originRequest: {} },
+      { hostname, service: `http://127.0.0.1:${settings.port}`, originRequest: {} },
       { service: 'http_status:404' },
     ] } }),
   });
@@ -111,6 +111,7 @@ export async function installCloudflared(username) {
   const binaryResponse = await fetch(asset.browser_download_url, { signal: AbortSignal.timeout(60000) });
   if (!binaryResponse.ok) throw new Error(`cloudflared download failed (${binaryResponse.status}).`);
   const binary = Buffer.from(await binaryResponse.arrayBuffer());
+  if (binary.length > 100 * 1024 * 1024) throw new Error('The cloudflared release asset is unexpectedly large.');
   const actual = crypto.createHash('sha256').update(binary).digest('hex');
   if (actual !== checksumMatch[1]) throw new Error('cloudflared checksum verification failed; the binary was not installed.');
   await fs.mkdir(BINARY_DIR, { recursive: true, mode: 0o700 });
@@ -130,6 +131,9 @@ export async function startTunnelSupervisor() {
   const token = decryptSecret(encryptedToken);
   await fs.writeFile(TOKEN_FILE, token + '\n', { mode: 0o600 });
   stopping = false;
+  if (restartTimer) clearTimeout(restartTimer);
+  restartTimer = null;
+  const activeTunnelId = setting('id');
   const log = await fs.open(path.join(DATA_DIR, 'cloudflared.log'), 'a', 0o600);
   const stream = log.createWriteStream();
   child = spawn(BINARY, ['tunnel', 'run', '--token-file', TOKEN_FILE], { stdio: ['ignore', 'pipe', 'pipe'] });
@@ -141,7 +145,7 @@ export async function startTunnelSupervisor() {
     stream.write(`\ncloudflared exited (code=${code}, signal=${signal})\n`);
     stream.end(); log.close();
     child = null;
-    if (!stopping && setting('token')) {
+    if (!stopping && setting('token') && setting('id') === activeTunnelId) {
       const delay = restartDelay;
       restartDelay = Math.min(restartDelay * 2, 60000);
       restartTimer = setTimeout(() => startTunnelSupervisor().catch(() => {}), delay);

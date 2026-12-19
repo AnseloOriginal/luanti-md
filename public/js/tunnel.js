@@ -68,7 +68,7 @@ export default {
         note.textContent = result.message;
         toast('Cloudflare tunnel configured');
         await refresh();
-      } catch (error) { note.textContent = error.message; }
+      } catch (error) { note.textContent = error.message; await refresh(); }
       finally { setup.disabled = false; }
     }
     async function removeTunnel() {
