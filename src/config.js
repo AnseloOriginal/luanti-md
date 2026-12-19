@@ -26,7 +26,10 @@ db.exec(`
   );
 `);
 
-const serverColumns = db.prepare('PRAGMA table_info(servers)').all().map(column => column.name);\nif (!serverColumns.includes('modsDir')) db.exec('ALTER TABLE servers ADD COLUMN modsDir TEXT');\n\nconst ID_RE = /^[a-z0-9][a-z0-9-]{0,31}$/;
+const serverColumns = db.prepare('PRAGMA table_info(servers)').all().map(column => column.name);
+if (!serverColumns.includes('modsDir')) db.exec('ALTER TABLE servers ADD COLUMN modsDir TEXT');
+
+const ID_RE = /^[a-z0-9][a-z0-9-]{0,31}$/;
 function normalize(raw) {
   if (!raw || typeof raw !== 'object') throw new Error('Server details must be an object');
   if (!ID_RE.test(raw.id || '')) throw new Error('ID must use lowercase letters, numbers and hyphens (max 32 characters)');

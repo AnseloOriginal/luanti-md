@@ -68,7 +68,8 @@ function renderEmpty(){
   const name=el('input',{class:'field',placeholder:'Server display name'});
   const unit=el('input',{class:'field',placeholder:'luanti.service (optional)'});
   const configPath=el('input',{class:'field',placeholder:'/path/to/luanti.conf (optional)'});
-  const log=el('input',{class:'field',placeholder:'/path/to/debug.txt (optional)'});\n  const mods=el('input',{class:'field',placeholder:'/path/to/server/mods (optional)'});
+  const log=el('input',{class:'field',placeholder:'/path/to/debug.txt (optional)'});
+  const mods=el('input',{class:'field',placeholder:'/path/to/server/mods (optional)'});
   const sudo=el('input',{type:'checkbox'});
   const systemd=el('select',{class:'field'},el('option',{value:'system'},'System service'),el('option',{value:'user'},'User service'));
   const note=el('p',{class:'sub'});
@@ -86,7 +87,8 @@ function renderEmpty(){
       if(!d.worlds.length)discovered.append(el('p',{class:'sub'},'No worlds found in common locations. Enter the path manually.'));
       for(const w of d.worlds)discovered.append(el('button',{class:'btn small',type:'button',onclick:()=>{world.value=w.worldDir;if(!id.value)id.value=w.name.toLowerCase().replace(/[^a-z0-9-]+/g,'-').replace(/^-|-$/g,'').slice(0,32);if(!name.value)name.value=w.name;}},`Use world: ${w.worldDir}`));
       if(d.configs.length){configPath.value=d.configs[0];}
-      if(d.units.length){unit.value=d.units[0];}\n      if(d.modDirs.length){mods.value=d.modDirs[0];}
+      if(d.units.length){unit.value=d.units[0];}
+      if(d.modDirs.length){mods.value=d.modDirs[0];}
       note.textContent=`Found ${d.worlds.length} world(s), ${d.configs.length} config(s), ${d.units.length} service(s), ${d.modDirs.length} mod directory(ies). Select a world below.`;
     }catch(e){note.textContent=e.message;}
   }},'Discover installation');

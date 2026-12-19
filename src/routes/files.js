@@ -3,7 +3,11 @@ import path from 'node:path';
 import { getServer } from '../config.js';
 import { audit } from '../audit.js';
 
-const MAX_FILE = 2 * 1024 * 1024;\nfunction selectedRoot(server, area) {\n  if (area === 'mods') { if (!server.modsDir) throw new Error('No mods directory is configured for this server'); return server.modsDir; }\n  return server.worldDir;\n}
+const MAX_FILE = 2 * 1024 * 1024;
+function selectedRoot(server, area) {
+  if (area === 'mods') { if (!server.modsDir) throw new Error('No mods directory is configured for this server'); return server.modsDir; }
+  return server.worldDir;
+}
 const MAX_UPLOAD = 20 * 1024 * 1024;
 function inside(root, target) { const rel = path.relative(root, target); return rel === '' || (!rel.startsWith('..' + path.sep) && rel !== '..' && !path.isAbsolute(rel)); }
 async function safeTarget(root, relative = '') {

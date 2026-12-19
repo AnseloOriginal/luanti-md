@@ -14,7 +14,8 @@ export default {
       unit: el('input', { class:'field', placeholder:'luanti.service' }),
       systemd: el('select', { class:'field' }, el('option',{value:'system'},'System service'),el('option',{value:'user'},'User service')),
       sudo: el('input', { type:'checkbox' }),
-      modsDir: el('input', { class:'field', placeholder:'/path/to/server/mods' }),\n      configFile: el('input', { class:'field', placeholder:'/path/to/luanti.conf' }),
+      modsDir: el('input', { class:'field', placeholder:'/path/to/server/mods' }),
+      configFile: el('input', { class:'field', placeholder:'/path/to/luanti.conf' }),
       logFile: el('input', { class:'field', placeholder:'/path/to/debug.txt' }),
     };
     const field=(label,input)=>el('label',{class:'setup-field'},el('span',{},label),input);

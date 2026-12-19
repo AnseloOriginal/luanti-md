@@ -11,7 +11,8 @@ export default {
     const editor = el('textarea', { class: 'editor', spellcheck: 'false', rows: 18, hidden: true });
     const save = el('button', { class: 'btn primary', type: 'button', hidden: true, onclick: saveFile }, 'Save file');
     const upload = el('input', { type: 'file', multiple: true, hidden: true, onchange: uploadFiles });
-    const areaSelect = el('select',{class:'field',onchange:()=>{area=areaSelect.value;current='';load();}},el('option',{value:'world'},'World files'),...(ctx.server.modsDir?[el('option',{value:'mods'},'Server mods')]:[]));\n    const uploadBtn = el('button', { class: 'btn', type: 'button', onclick: () => upload.click() }, 'Upload files');
+    const areaSelect = el('select',{class:'field',onchange:()=>{area=areaSelect.value;current='';load();}},el('option',{value:'world'},'World files'),...(ctx.server.modsDir?[el('option',{value:'mods'},'Server mods')]:[]));
+    const uploadBtn = el('button', { class: 'btn', type: 'button', onclick: () => upload.click() }, 'Upload files');
     const folderBtn = el('button', { class: 'btn', type: 'button', onclick: newFolder }, 'New folder');
     const back = el('button', { class: 'btn', type: 'button', onclick: () => { current = current.split('/').slice(0,-1).join('/'); load(); } }, 'Up one level');
     add(root, el('div', { class: 'log-bar' }, areaSelect, back, folderBtn, uploadBtn, upload, save), crumb, list, editor);
