@@ -114,7 +114,8 @@ export async function registerAuth(app) {
     reply.header('Set-Cookie', cookieHeader(token, SESSION_TTL_MS / 1000, req.protocol === 'https'));
     return { user: name };
   });
-  app.post('/api/2fa/setup', async (req) => {
+  app.post('/api/2fa/setup', async (req, reply) => {
+    if (getTotpRecord(req.user)?.enabled) return reply.code(409).send({ error: 'Two-factor authentication is already enabled. Disable it first before replacing the authenticator.' });
     const secret = newTotpSecret();
     saveTotpRecord(req.user, encryptSecret(secret), false, -1);
     return { secret, uri: totpUri(secret, req.user) };
@@ -128,6 +129,7 @@ export async function registerAuth(app) {
     return { ok: true };
   });
   app.post('/api/2fa/disable', async (req, reply) => {
+    if (getSetting('tunnel.id')) return reply.code(409).send({ error: 'Two-factor authentication cannot be disabled while the public tunnel is configured. Remove the tunnel first.' });
     const factor = getTotpRecord(req.user);
     if (!factor?.enabled) return reply.code(400).send({ error: 'Two-factor authentication is not enabled.' });
     const step = verifyTotp(decryptSecret(factor.secretCiphertext), req.body?.code, factor.lastStep);
