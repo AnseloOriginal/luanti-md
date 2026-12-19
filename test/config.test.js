@@ -1,0 +1,28 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const data = fs.mkdtempSync(path.join(os.tmpdir(), 'luanti-md-test-'));
+process.env.DASHBOARD_DATA = data;
+const config = await import('../src/config.js');
+
+test('server records are stored in SQLite and can be updated/removed', () => {
+  assert.deepEqual(config.getServers(), []);
+  const input = { id:'test-world', name:'Test World', worldDir:'/srv/luanti/worlds/test', unit:'luanti-test.service', systemd:'system', configFile:'/srv/luanti/test.conf', logFile:'/srv/luanti/debug.txt' };
+  config.saveServer(input);
+  assert.equal(config.getServer('test-world').name, 'Test World');
+  config.saveServer({ ...input, name:'Renamed' });
+  assert.equal(config.getServers().length, 1);
+  assert.equal(config.getServer('test-world').name, 'Renamed');
+  assert.equal(config.removeServer('test-world'), true);
+  assert.equal(config.getServer('test-world'), null);
+});
+
+test('server validation rejects unsafe ids and relative world paths', () => {
+  assert.throws(() => config.saveServer({ id:'../oops', worldDir:'/srv/world' }), /ID/);
+  assert.throws(() => config.saveServer({ id:'ok', worldDir:'relative/world' }), /absolute path/);
+});
+
+test.after(() => fs.rmSync(data, { recursive:true, force:true }));
