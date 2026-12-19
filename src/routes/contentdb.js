@@ -171,7 +171,7 @@ async function installedMods(root) {
       for (const child of await fs.readdir(folder, { withFileTypes: true })) {
         if (!child.isDirectory() || child.isSymbolicLink()) continue;
         const childInfo = await readMod(path.join(folder, child.name), child.name);
-        if (await fs.access(path.join(folder, child.name, 'init.lua')).then(() => true, () => false)) {
+        if (await fs.access(path.join(folder, child.name, 'init.lua')).then(() => true, () => false) || await fs.access(path.join(folder, child.name, 'mod.conf')).then(() => true, () => false)) {
           names.add(childInfo.name);
           names.add(child.name);
         }
@@ -399,6 +399,10 @@ export default async function contentDbRoutes(app) {
       }
       const trash = path.join(root, '.luanti-md-removed');
       await fs.mkdir(trash, { recursive: true, mode: 0o700 });
+      const trashStat = await fs.lstat(trash);
+      if (!trashStat.isDirectory() || trashStat.isSymbolicLink() || await fs.realpath(trash) !== path.join(root, '.luanti-md-removed')) {
+        return reply.code(400).send({ error: 'Recovery folder is not a safe directory inside the mods directory.' });
+      }
       const removed = path.join(trash, modName + '-' + Date.now() + '-' + randomUUID().slice(0, 8));
       await fs.rename(source, removed);
       audit(req.user, server.id, 'Mod removed (recoverable): ' + modName);
