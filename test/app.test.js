@@ -56,7 +56,7 @@ test('application boots, serves the UI, authenticates and protects management ro
   const created = await app.inject({ method:'POST', url:'/api/servers/survival/backups', headers:{ cookie, 'x-requested-with':'ldm' }, payload:{} });
   assert.equal(created.statusCode, 200, created.body);
   const backupName = created.json().backup.name;
-  assert.match(backupName, /\\.tar\\.gz$/);
+  assert.ok(backupName.endsWith('.tar.gz'));
   fs.writeFileSync(path.join(worldDir, 'important.txt'), 'before restore');
 
   const backupList = await app.inject({ method:'GET', url:'/api/servers/survival/backups', headers:{ cookie } });
