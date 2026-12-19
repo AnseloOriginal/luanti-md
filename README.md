@@ -10,7 +10,7 @@ A lightweight web dashboard for managing Luanti servers on Linux. It runs on the
 - Cloudflare Tunnel setup, DNS routing, verified cloudflared installation and connector supervision (requires TOTP)
 - Dashboard-first server registration and editing with discovery of common world, config and systemd locations
 - SQLite-backed server registry and administrator credentials; existing `servers.json` and `users.json` are migrated automatically on first launch
-- World-scoped file manager: browse, upload (20 MB per file), edit text files (2 MB), create folders and delete files
+- World and server-mod file manager: browse, upload files or complete folders (20 MB per file), edit text files (2 MB), create folders and delete files
 - Hashed administrator passwords and encrypted TOTP secrets stored in SQLite, rate limiting, CSRF header checks, HttpOnly sessions and audit log
 
 ## Requirements
@@ -50,7 +50,7 @@ For local administration:
 ssh -L 8080:127.0.0.1:8080 you@your-server
 ```
 
-Then open `http://localhost:8080`. Two-factor authentication can be enabled from the dashboard account menu. The app creates `data/encryption.key` automatically; back it up securely alongside `data/dashboard.sqlite` because it protects authenticator secrets and future provider credentials. Do not expose the dashboard publicly until Cloudflare Tunnel setup and proxy trust boundaries have been completed and tested.
+Then open `http://localhost:8080`. Enable two-factor authentication from the dashboard account menu before creating a public tunnel. The tunnel setup creates a remote Cloudflare Tunnel, configures the dashboard hostname and DNS CNAME, downloads a verified cloudflared binary, and supervises its connector alongside the dashboard process. The app creates `data/encryption.key` automatically; back it up securely alongside `data/dashboard.sqlite` because it protects authenticator and Cloudflare credentials. Keep the dashboard bound to localhost.
 
 ## Deployment
 
