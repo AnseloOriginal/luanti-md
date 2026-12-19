@@ -53,10 +53,10 @@ async function prune(id, retention) {
   for (const name of names.slice(0, Math.max(0, names.length - retention))) await fs.rm(path.join(dir, name), { force: true });
 }
 
-export async function createBackup(server, { reason = 'manual', retention } = {}) {
+export async function createBackup(server, { reason = 'manual', retention, alreadyLocked = false } = {}) {
   if (!server || !isSafeId(server.id)) throw new Error('Unknown server');
-  if (running.has(server.id)) throw new Error('A backup or restore is already running for this server');
-  running.add(server.id);
+  if (running.has(server.id) && !alreadyLocked) throw new Error('A backup or restore is already running for this server');
+  if (!alreadyLocked) running.add(server.id);
   try {
     const world = await fs.realpath(server.worldDir);
     const st = await fs.stat(world);
@@ -79,7 +79,7 @@ export async function createBackup(server, { reason = 'manual', retention } = {}
       await fs.rm(destination, { force: true });
       throw new Error(`Backup failed: ${error.stderr?.trim() || error.message}`);
     }
-  } finally { running.delete(server.id); }
+  } finally { if (!alreadyLocked) running.delete(server.id); }
 }
 
 export async function listBackups(id) {
@@ -144,12 +144,14 @@ export async function restoreBackup(server, name) {
       const marker = await fs.lstat(path.join(stage, 'world.mt'));
       if (!marker.isFile() || marker.isSymbolicLink()) throw new Error('The archive does not contain a valid world.mt file');
       // Preserve the current world as a separate backup before swapping directories.
-      const safety = await createBackup(server, { reason: 'pre-restore' });
+      const safety = await createBackup(server, { reason: 'pre-restore', alreadyLocked: true });
       oldWorld = path.join(parent, `.luanti-before-restore-${server.id}-${randomUUID()}`);
       await fs.rename(world, oldWorld);
       try { await fs.rename(stage, world); }
       catch (error) { await fs.rename(oldWorld, world); oldWorld = null; throw error; }
       await fs.rm(tempRoot, { recursive: true, force: true });
+      await fs.rm(oldWorld, { recursive: true, force: true }).catch(() => {});
+      oldWorld = null;
       return { ok: true, safetyBackup: safety.name, restored: name };
     } catch (error) {
       await fs.rm(tempRoot, { recursive: true, force: true }).catch(() => {});
