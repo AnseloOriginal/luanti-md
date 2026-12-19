@@ -10,7 +10,7 @@ A lightweight web dashboard for managing Luanti servers on Linux. It runs on the
 - Dashboard-first server registration and editing with discovery of common world, config and systemd locations
 - SQLite-backed server registry and administrator credentials; existing `servers.json` and `users.json` are migrated automatically on first launch
 - World-scoped file manager: browse, upload (20 MB per file), edit text files (2 MB), create folders and delete files
-- Hashed administrator passwords stored in SQLite (legacy `users.json` is migrated), rate limiting, CSRF header checks, HttpOnly sessions and audit log
+- Hashed administrator passwords and encrypted TOTP secrets stored in SQLite, rate limiting, CSRF header checks, HttpOnly sessions and audit log
 
 ## Requirements
 
@@ -37,7 +37,7 @@ Legacy `data/servers.json` is imported automatically if the SQLite registry is e
 
 ## File manager
 
-The Files tab is restricted to the registered server's world directory and, when configured, its server mods directory. It rejects path traversal and symbolic links. It supports browsing, text editing, folder creation, file deletion, individual uploads up to 20 MB, and directory uploads (useful for complete mod folders). It is not a general-purpose Ubuntu filesystem browser. ZIP extraction, world import/restore and mod-specific workflows are not yet enabled.
+The Files tab is restricted to the registered server's world directory and, when configured, its server mods directory. It rejects path traversal and symbolic links. It supports browsing, text editing, folder creation, file deletion, individual uploads up to 20 MB, and directory uploads (useful for complete mod folders). It is not a general-purpose Ubuntu filesystem browser. ZIP extraction, world import/restore and ContentDB mod discovery are not yet enabled.
 
 The dashboard account needs read/write access to the world directory for the operations you enable. Do not run the dashboard as root.
 
@@ -49,7 +49,7 @@ For local administration:
 ssh -L 8080:127.0.0.1:8080 you@your-server
 ```
 
-Then open `http://localhost:8080`. Public access should only be enabled after HTTPS, two-factor authentication, proxy trust boundaries and Cloudflare tunnel lifecycle management are implemented. Do not expose the current build directly to the public internet.
+Then open `http://localhost:8080`. Two-factor authentication can be enabled from the dashboard account menu. The app creates `data/encryption.key` automatically; back it up securely alongside `data/dashboard.sqlite` because it protects authenticator secrets and future provider credentials. Do not expose the dashboard publicly until Cloudflare Tunnel setup and proxy trust boundaries have been completed and tested.
 
 ## Deployment
 
@@ -57,4 +57,4 @@ See `deploy/luanti-dashboard.service`. The service account should have least-pri
 
 ## Not yet implemented
 
-Cloudflare Tunnel creation/management from the UI, TOTP two-factor authentication, safe ZIP/world import and restore, mod catalog/ContentDB management, scheduled backups, resource monitoring and dashboard self-update/rollback. These require separate tested stages; they are not implied by the current setup wizard.
+Cloudflare Tunnel creation/management from the UI, safe ZIP/world import and restore, mod catalog/ContentDB management, scheduled backups, resource monitoring and dashboard self-update/rollback. These require separate tested stages; they are not implied by the current setup wizard.

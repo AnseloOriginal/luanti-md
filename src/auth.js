@@ -100,6 +100,15 @@ export async function registerAuth(app) {
     const user = getUserRecord(name);
     const valid = verifyPassword(String(password || ''), user?.passwordHash || hashPassword('dummy-password-value')) && Boolean(user);
     if (!valid) { recordFailure(ip); return reply.code(401).send({ error: 'Wrong username or password' }); }
+    const factor = getTotpRecord(name);
+    if (factor?.enabled) {
+      const step = verifyTotp(decryptSecret(factor.secretCiphertext), req.body?.code, factor.lastStep);
+      if (step === null) {
+        recordFailure(ip);
+        return { needCode: true, error: req.body?.code ? 'Invalid or expired authenticator code' : null };
+      }
+      saveTotpRecord(name, factor.secretCiphertext, true, step);
+    }
     const token = crypto.randomBytes(32).toString('base64url');
     sessions.set(token, { user: name, expires: Date.now() + SESSION_TTL_MS });
     reply.header('Set-Cookie', cookieHeader(token, SESSION_TTL_MS / 1000, req.protocol === 'https'));

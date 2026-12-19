@@ -38,3 +38,18 @@ test('administrator credentials are stored in SQLite and password policy is enfo
 });
 
 test.after(() => fs.rmSync(data, { recursive:true, force:true }));
+
+test('TOTP implementation matches the RFC HOTP test vectors', async () => {
+  const { hotp } = await import('../src/totp.js');
+  const key = Buffer.from('12345678901234567890');
+  assert.equal(hotp(key, 0), '755224');
+  assert.equal(hotp(key, 1), '287082');
+  assert.equal(hotp(key, 2), '359152');
+});
+test('encrypted secrets round-trip and reject tampering', async () => {
+  const { encryptSecret, decryptSecret } = await import('../src/secrets.js');
+  const encrypted = encryptSecret('sensitive-test-value');
+  assert.notEqual(encrypted, 'sensitive-test-value');
+  assert.equal(decryptSecret(encrypted), 'sensitive-test-value');
+  assert.throws(() => decryptSecret(encrypted.slice(0, -2) + '00'));
+});
