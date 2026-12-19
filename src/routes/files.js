@@ -3,7 +3,7 @@ import path from 'node:path';
 import { getServer } from '../config.js';
 import { audit } from '../audit.js';
 
-const MAX_FILE = 2 * 1024 * 1024;
+const MAX_FILE = 2 * 1024 * 1024;\nfunction selectedRoot(server, area) {\n  if (area === 'mods') { if (!server.modsDir) throw new Error('No mods directory is configured for this server'); return server.modsDir; }\n  return server.worldDir;\n}
 const MAX_UPLOAD = 20 * 1024 * 1024;
 function inside(root, target) { const rel = path.relative(root, target); return rel === '' || (!rel.startsWith('..' + path.sep) && rel !== '..' && !path.isAbsolute(rel)); }
 async function safeTarget(root, relative = '') {
@@ -30,7 +30,7 @@ export default async function fileRoutes(app) {
 
   app.get('/api/servers/:id/files', async (req, reply) => {
     try {
-      const target = await safeTarget(req.fileServer.worldDir, req.query.path || '');
+      const target = await safeTarget(selectedRoot(req.fileServer, req.query.area), req.query.path || '');
       const st = await fs.stat(target);
       if (!st.isDirectory()) return reply.code(400).send({ error: 'Path is not a directory' });
       const entries = await fs.readdir(target, { withFileTypes: true });
@@ -40,7 +40,7 @@ export default async function fileRoutes(app) {
         const info = await fs.stat(full);
         return { name: entry.name, type: entry.isDirectory() ? 'directory' : 'file', size: info.size, modified: info.mtime.toISOString() };
       }));
-      return { path: path.relative(req.fileServer.worldDir, target), entries: files.filter(Boolean).sort((a,b) => a.type === b.type ? a.name.localeCompare(b.name) : a.type === 'directory' ? -1 : 1) };
+      return { path: path.relative(selectedRoot(req.fileServer, req.query.area), target), entries: files.filter(Boolean).sort((a,b) => a.type === b.type ? a.name.localeCompare(b.name) : a.type === 'directory' ? -1 : 1) };
     } catch (e) { return reply.code(e.code === 'ENOENT' ? 404 : 400).send({ error: e.message }); }
   });
 
@@ -54,10 +54,10 @@ export default async function fileRoutes(app) {
   });
 
   app.put('/api/servers/:id/files/write', async (req, reply) => {
-    const { path: relative, content, mtime } = req.body || {};
+    const { path: relative, content, mtime, area } = req.body || {};
     if (typeof content !== 'string' || Buffer.byteLength(content) > MAX_FILE || content.includes('\0')) return reply.code(400).send({ error: 'Text content is invalid or exceeds 2 MB' });
     try {
-      const target = await safeTarget(req.fileServer.worldDir, relative);
+      const target = await safeTarget(selectedRoot(req.fileServer, req.body.area), relative);
       const st = await fs.stat(target);
       if (!st.isFile() || Math.abs(st.mtimeMs - Number(mtime)) > 1) return reply.code(409).send({ error: 'File changed since it was opened. Reload before saving.' });
       await fs.writeFile(target, content, { encoding: 'utf8', mode: st.mode });
@@ -67,21 +67,21 @@ export default async function fileRoutes(app) {
   });
 
   app.post('/api/servers/:id/files/mkdir', async (req, reply) => {
-    const { path: parent, name } = req.body || {};
+    const { path: parent, name, area } = req.body || {};
     if (!cleanName(name)) return reply.code(400).send({ error: 'Invalid folder name' });
     try {
-      const target = await safeTarget(req.fileServer.worldDir, path.join(parent || '', name));
+      const target = await safeTarget(selectedRoot(req.fileServer, req.body.area), path.join(parent || '', name));
       await fs.mkdir(target);
-      audit(req.user, req.fileServer.id, `folder created: ${path.relative(req.fileServer.worldDir,target)}`);
+      audit(req.user, req.fileServer.id, `folder created: ${path.relative(selectedRoot(req.fileServer, req.body.area),target)}`);
       return { ok: true };
     } catch (e) { return reply.code(400).send({ error: e.message }); }
   });
 
   app.delete('/api/servers/:id/files', async (req, reply) => {
     const relative = req.query.path;
-    if (!relative || relative === '.') return reply.code(400).send({ error: 'Cannot delete the world root' });
+    if (!relative || relative === '.') return reply.code(400).send({ error: 'Cannot delete the selected root directory' });
     try {
-      const target = await safeTarget(req.fileServer.worldDir, relative);
+      const target = await safeTarget(selectedRoot(req.fileServer, req.query.area), relative);
       const st = await fs.lstat(target);
       if (st.isSymbolicLink()) return reply.code(400).send({ error: 'Symbolic links cannot be deleted here' });
       await fs.rm(target, { recursive: st.isDirectory(), force: false });
@@ -91,7 +91,7 @@ export default async function fileRoutes(app) {
   });
 
   app.post('/api/servers/:id/files/upload', async (req, reply) => {
-    const { path: parent, name, data } = req.body || {};
+    const { path: parent, name, data, area } = req.body || {};
     if (!cleanName(name) || typeof data !== 'string' || !/^[A-Za-z0-9+/]*={0,2}$/.test(data)) return reply.code(400).send({ error: 'Invalid upload' });
     const bytes = Buffer.from(data, 'base64');
     if (!bytes.length || bytes.length > MAX_UPLOAD) return reply.code(413).send({ error: 'Uploads must be between 1 byte and 20 MB' });

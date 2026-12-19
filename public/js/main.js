@@ -68,7 +68,7 @@ function renderEmpty(){
   const name=el('input',{class:'field',placeholder:'Server display name'});
   const unit=el('input',{class:'field',placeholder:'luanti.service (optional)'});
   const configPath=el('input',{class:'field',placeholder:'/path/to/luanti.conf (optional)'});
-  const log=el('input',{class:'field',placeholder:'/path/to/debug.txt (optional)'});
+  const log=el('input',{class:'field',placeholder:'/path/to/debug.txt (optional)'});\n  const mods=el('input',{class:'field',placeholder:'/path/to/server/mods (optional)'});
   const sudo=el('input',{type:'checkbox'});
   const systemd=el('select',{class:'field'},el('option',{value:'system'},'System service'),el('option',{value:'user'},'User service'));
   const note=el('p',{class:'sub'});
@@ -76,18 +76,18 @@ function renderEmpty(){
   const field=(label,input)=>el('label',{class:'setup-field'},el('span',{},label),input);
   const form=el('form',{class:'setup-card',onsubmit:async e=>{
     e.preventDefault();note.textContent='Saving server…';
-    try{await api('/servers',{method:'POST',body:{id:id.value.trim(),name:name.value.trim()||id.value.trim(),worldDir:world.value.trim(),unit:unit.value.trim()||null,systemd:systemd.value,configFile:configPath.value.trim()||null,logFile:log.value.trim()||null,sudo:sudo.checked}});
+    try{await api('/servers',{method:'POST',body:{id:id.value.trim(),name:name.value.trim()||id.value.trim(),worldDir:world.value.trim(),unit:unit.value.trim()||null,systemd:systemd.value,configFile:configPath.value.trim()||null,logFile:log.value.trim()||null,modsDir:mods.value.trim()||null,sudo:sudo.checked}});
       toast('Server added');await refreshServers();location.hash = '#/' + encodeURIComponent(id.value.trim()) + '/overview';
     }catch(err){note.textContent=err.message;}
-  }},field('Server ID',id),field('Display name',name),field('World directory',world),field('systemd unit',unit),field('Service type',systemd),field('Configuration file',configPath),field('Log file',log),field('Use sudo for system service control',sudo),el('button',{class:'btn primary',type:'submit'},'Add server'),note);
+  }},field('Server ID',id),field('Display name',name),field('World directory',world),field('systemd unit',unit),field('Service type',systemd),field('Configuration file',configPath),field('Log file',log),field('Server mods directory',mods),field('Use sudo for system service control',sudo),el('button',{class:'btn primary',type:'submit'},'Add server'),note);
   const discover=el('button',{class:'btn',type:'button',onclick:async()=>{
     note.textContent='Searching common Luanti locations…';
     try{const d=await api('/setup/discover');clear(discovered);
       if(!d.worlds.length)discovered.append(el('p',{class:'sub'},'No worlds found in common locations. Enter the path manually.'));
       for(const w of d.worlds)discovered.append(el('button',{class:'btn small',type:'button',onclick:()=>{world.value=w.worldDir;if(!id.value)id.value=w.name.toLowerCase().replace(/[^a-z0-9-]+/g,'-').replace(/^-|-$/g,'').slice(0,32);if(!name.value)name.value=w.name;}},`Use world: ${w.worldDir}`));
       if(d.configs.length){configPath.value=d.configs[0];}
-      if(d.units.length){unit.value=d.units[0];}
-      note.textContent=`Found ${d.worlds.length} world(s), ${d.configs.length} config(s), ${d.units.length} service(s). Select a world below.`;
+      if(d.units.length){unit.value=d.units[0];}\n      if(d.modDirs.length){mods.value=d.modDirs[0];}
+      note.textContent=`Found ${d.worlds.length} world(s), ${d.configs.length} config(s), ${d.units.length} service(s), ${d.modDirs.length} mod directory(ies). Select a world below.`;
     }catch(e){note.textContent=e.message;}
   }},'Discover installation');
   clear(S.ui.main).append(el('div',{class:'empty-state'},title,desc,discover,discovered,form));renderRail();

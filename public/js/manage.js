@@ -14,14 +14,14 @@ export default {
       unit: el('input', { class:'field', placeholder:'luanti.service' }),
       systemd: el('select', { class:'field' }, el('option',{value:'system'},'System service'),el('option',{value:'user'},'User service')),
       sudo: el('input', { type:'checkbox' }),
-      configFile: el('input', { class:'field', placeholder:'/path/to/luanti.conf' }),
+      modsDir: el('input', { class:'field', placeholder:'/path/to/server/mods' }),\n      configFile: el('input', { class:'field', placeholder:'/path/to/luanti.conf' }),
       logFile: el('input', { class:'field', placeholder:'/path/to/debug.txt' }),
     };
     const field=(label,input)=>el('label',{class:'setup-field'},el('span',{},label),input);
     const save=el('button',{class:'btn primary',type:'submit'},'Save server settings');
     const remove=el('button',{class:'btn danger',type:'button',onclick:removeServer},'Remove server');
     add(form,field('Server ID',fields.id),field('Display name',fields.name),field('World directory',fields.worldDir),
-      field('systemd unit',fields.unit),field('Service type',fields.systemd),field('Use sudo for system service control',fields.sudo),field('Configuration file',fields.configFile),
+      field('systemd unit',fields.unit),field('Service type',fields.systemd),field('Use sudo for system service control',fields.sudo),field('Server mods directory',fields.modsDir),field('Configuration file',fields.configFile),
       field('Log file',fields.logFile),save,note);
     add(root,el('h2',{},'Server settings'),el('p',{class:'sub'},'These settings are stored in the dashboard database. Removing a server only removes it from this dashboard; it does not delete its world or stop the service.'),form,remove);
     form.addEventListener('submit',async e=>{
@@ -30,7 +30,7 @@ export default {
         await api('/servers',{method:'POST',body:{
           id:fields.id.value,name:fields.name.value.trim(),worldDir:fields.worldDir.value.trim(),
           unit:fields.unit.value.trim()||null,systemd:fields.systemd.value,sudo:fields.sudo.checked,
-          configFile:fields.configFile.value.trim()||null,logFile:fields.logFile.value.trim()||null
+          modsDir:fields.modsDir.value.trim()||null,configFile:fields.configFile.value.trim()||null,logFile:fields.logFile.value.trim()||null
         }});
         toast('Server settings saved');note.textContent='Saved. Reloading server details…';
         await ctx.refresh();location.hash='#/'+ctx.server.id+'/manage';

@@ -4,7 +4,7 @@ import { saveServer, getServers } from '../config.js';
 import { audit } from '../audit.js';
 
 const CANDIDATE_ROOTS = ['/opt/luanti', '/var/lib/luanti', '/srv/luanti', '/home/luanti', '/home/minetest'];
-const CONFIG_NAMES = ['luanti.conf', 'minetest.conf'];
+const CONFIG_NAMES = ['luanti.conf', 'minetest.conf'];\nconst MOD_DIRS = ['/opt/luanti/luanti/mods','/opt/luanti/mods','/usr/share/luanti/mods','/usr/share/games/minetest/mods','/home/luanti/.minetest/mods'];
 const WORLD_MARKER = 'world.mt';
 
 async function exists(file) { try { await fs.access(file); return true; } catch { return false; } }
@@ -34,13 +34,13 @@ export default async function setupRoutes(app) {
         if (await exists(file)) configs.push(file);
       }
     }
-    let units = [];
+    const modDirs = [];\n    for (const dir of MOD_DIRS) if (await exists(dir)) modDirs.push(dir);\n    let units = [];
     try {
       const { execFile } = await import('node:child_process');
       const output = await new Promise(resolve => execFile('systemctl', ['list-unit-files','--type=service','--no-legend','--no-pager'], { timeout: 8000 }, (_, stdout) => resolve(String(stdout || ''))));
       units = output.split('\n').map(line => line.trim().split(/\s+/)[0]).filter(name => /(?:luanti|minetest)/i.test(name) && name.endsWith('.service'));
     } catch {}
-    return { worlds, configs, units };
+    return { worlds, configs, units, modDirs };
   });
 
 

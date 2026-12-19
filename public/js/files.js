@@ -5,21 +5,21 @@ export default {
   id: 'files', label: 'Files',
   mount(root, ctx) {
     const serverId = ctx.server.id;
-    let current = '', opened = null;
+    let current = '', opened = null, area = 'world';
     const crumb = el('div', { class: 'sub' });
     const list = el('div', { class: 'file-list' });
     const editor = el('textarea', { class: 'editor', spellcheck: 'false', rows: 18, hidden: true });
     const save = el('button', { class: 'btn primary', type: 'button', hidden: true, onclick: saveFile }, 'Save file');
     const upload = el('input', { type: 'file', multiple: true, hidden: true, onchange: uploadFiles });
-    const uploadBtn = el('button', { class: 'btn', type: 'button', onclick: () => upload.click() }, 'Upload files');
+    const areaSelect = el('select',{class:'field',onchange:()=>{area=areaSelect.value;current='';load();}},el('option',{value:'world'},'World files'),...(ctx.server.modsDir?[el('option',{value:'mods'},'Server mods')]:[]));\n    const uploadBtn = el('button', { class: 'btn', type: 'button', onclick: () => upload.click() }, 'Upload files');
     const folderBtn = el('button', { class: 'btn', type: 'button', onclick: newFolder }, 'New folder');
     const back = el('button', { class: 'btn', type: 'button', onclick: () => { current = current.split('/').slice(0,-1).join('/'); load(); } }, 'Up one level');
-    add(root, el('div', { class: 'log-bar' }, back, folderBtn, uploadBtn, upload, save), crumb, list, editor);
+    add(root, el('div', { class: 'log-bar' }, areaSelect, back, folderBtn, uploadBtn, upload, save), crumb, list, editor);
 
     async function load() {
       opened = null; editor.hidden = true; save.hidden = true; clear(list);
       try {
-        const data = await api(`/servers/${serverId}/files?path=${encodeURIComponent(current)}`);
+        const data = await api(`/servers/${serverId}/files?area=${area}&path=${encodeURIComponent(current)}`);
         crumb.textContent = '/' + data.path;
         if (!data.entries.length) add(list, el('p', { class: 'sub' }, 'This directory is empty.'));
         for (const item of data.entries) {
@@ -34,25 +34,25 @@ export default {
     function formatSize(n) { return n < 1024 ? `${n} B` : n < 1048576 ? `${(n/1024).toFixed(1)} KB` : `${(n/1048576).toFixed(1)} MB`; }
     async function openFile(name) {
       try {
-        opened = await api(`/servers/${serverId}/files/read?path=${encodeURIComponent([current,name].filter(Boolean).join('/'))}`);
+        opened = await api(`/servers/${serverId}/files/read?area=${area}&path=${encodeURIComponent([current,name].filter(Boolean).join('/'))}`);
         editor.value = opened.content; editor.hidden = false; save.hidden = false;
       } catch (e) { toast(e.message, 'bad'); }
     }
     async function saveFile() {
       if (!opened) return;
-      try { await api(`/servers/${serverId}/files/write`, { method:'PUT', body:{ path:opened.path, content:editor.value, mtime:opened.mtime } }); toast('File saved'); opened.mtime = Date.now(); }
+      try { await api(`/servers/${serverId}/files/write`, { method:'PUT', body:{ path:opened.path, content:editor.value, mtime:opened.mtime, area } }); toast('File saved'); opened.mtime = Date.now(); }
       catch (e) { toast(e.message, 'bad'); }
     }
     async function newFolder() {
       const name = await confirmDialog({ title:'Create folder', confirmLabel:'Create', input:{ label:'Folder name', placeholder:'folder-name', maxlength:120 } });
       if (name === null) return;
-      try { await api(`/servers/${serverId}/files/mkdir`, { method:'POST', body:{ path:current, name } }); load(); }
+      try { await api(`/servers/${serverId}/files/mkdir`, { method:'POST', body:{ path:current, name, area } }); load(); }
       catch(e) { toast(e.message,'bad'); }
     }
     async function remove(name) {
       const ok = await confirmDialog({ title:'Delete this item?', body:`This permanently deletes ${name} from the world directory.`, confirmLabel:'Delete', danger:true });
       if (ok === null) return;
-      try { await api(`/servers/${serverId}/files?path=${encodeURIComponent([current,name].filter(Boolean).join('/'))}`, { method:'DELETE' }); load(); }
+      try { await api(`/servers/${serverId}/files?area=${area}&path=${encodeURIComponent([current,name].filter(Boolean).join('/'))}`, { method:'DELETE' }); load(); }
       catch(e) { toast(e.message,'bad'); }
     }
     async function uploadFiles() {
@@ -60,7 +60,7 @@ export default {
         if (file.size > 20 * 1024 * 1024) { toast(`${file.name} exceeds 20 MB`, 'bad'); continue; }
         const bytes = new Uint8Array(await file.arrayBuffer());
         let binary = ''; for (let i=0;i<bytes.length;i+=0x8000) binary += String.fromCharCode(...bytes.subarray(i,i+0x8000));
-        try { await api(`/servers/${serverId}/files/upload`, { method:'POST', body:{ path:current, name:file.name, data:btoa(binary) } }); }
+        try { await api(`/servers/${serverId}/files/upload`, { method:'POST', body:{ path:current, name:file.name, data:btoa(binary), area } }); }
         catch(e) { toast(`${file.name}: ${e.message}`, 'bad'); }
       }
       upload.value = ''; load();

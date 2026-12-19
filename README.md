@@ -37,7 +37,7 @@ Legacy `data/servers.json` is imported automatically if the SQLite registry is e
 
 ## File manager
 
-The Files tab is restricted to the registered server's world directory. It rejects path traversal and symbolic links. It supports browsing, text editing, folder creation, file deletion and uploads up to 20 MB. It is not a general-purpose Ubuntu filesystem browser. ZIP extraction, world import/restore and mod-specific workflows are not yet enabled.
+The Files tab is restricted to the registered server's world directory and, when configured, its server mods directory. It rejects path traversal and symbolic links. It supports browsing, text editing, folder creation, file deletion and uploads up to 20 MB. It is not a general-purpose Ubuntu filesystem browser. ZIP extraction, world import/restore and mod-specific workflows are not yet enabled.
 
 The dashboard account needs read/write access to the world directory for the operations you enable. Do not run the dashboard as root.
 
