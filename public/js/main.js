@@ -6,8 +6,9 @@ import players from './players.js';
 import config from './config.js';
 import files from './files.js';
 import manage from './manage.js';
+import tunnel from './tunnel.js';
 
-const TABS = [overview, players, logs, config, files, manage];
+const TABS = [overview, players, logs, config, files, manage, tunnel];
 const app = document.getElementById('app');
 const S = { servers: [], serverId: null, tabId: 'overview', status: null, view: null, ui: null, timer: null, fast: 0, pending: false };
 setUnauthorizedHandler(() => showLogin());

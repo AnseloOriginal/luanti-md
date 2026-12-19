@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { DATA_DIR, getUserRecord, getUserRecords, saveUserRecord, getTotpRecord, saveTotpRecord, removeTotpRecord } from './config.js';
+import { DATA_DIR, getUserRecord, getUserRecords, saveUserRecord, getTotpRecord, saveTotpRecord, removeTotpRecord, getSetting } from './config.js';
 import { encryptSecret, decryptSecret } from './secrets.js';
 import { newTotpSecret, totpUri, verifyTotp } from './totp.js';
 

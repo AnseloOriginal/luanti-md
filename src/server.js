@@ -9,6 +9,8 @@ import playersRoutes from './routes/players.js';
 import configRoutes from './routes/config.js';
 import setupRoutes from './routes/setup.js';
 import fileRoutes from './routes/files.js';
+import tunnelRoutes from './routes/tunnel.js';
+import { startTunnelSupervisor } from './tunnel.js';
 
 const app = Fastify({
   logger: { level: process.env.LOG_LEVEL || 'info' },
@@ -31,6 +33,7 @@ await app.register(logsRoutes);
 await app.register(playersRoutes);
 await app.register(configRoutes);
 await app.register(fileRoutes);
+await app.register(tunnelRoutes);
 await app.register(fastifyStatic, { root: path.join(ROOT, 'public') });
 
 const firstPassword = ensureAdmin();
@@ -40,3 +43,4 @@ if (firstPassword) {
 }
 
 await app.listen({ host: settings.host, port: settings.port });
+startTunnelSupervisor().catch(error => app.log.error({ err: error }, 'Could not start Cloudflare Tunnel connector'));

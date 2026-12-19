@@ -1,0 +1,83 @@
+import { el, add, toast, confirmDialog } from './dom.js';
+import { api } from './api.js';
+
+export default {
+  id: 'tunnel',
+  label: 'Remote access',
+  mount(root) {
+    const note = el('p', { class: 'sub' });
+    const status = el('div', { class: 'notice' }, 'Checking tunnel status…');
+    const token = el('input', { class: 'field', type: 'password', autocomplete: 'off', placeholder: 'Cloudflare API token' });
+    const account = el('input', { class: 'field', placeholder: 'Cloudflare account ID' });
+    const zone = el('input', { class: 'field', placeholder: 'Cloudflare zone ID' });
+    const hostname = el('input', { class: 'field', placeholder: 'dashboard.example.com' });
+    const name = el('input', { class: 'field', value: 'luanti-dashboard', maxlength: 64 });
+    const install = el('button', { class: 'btn', type: 'button', onclick: installBinary }, 'Install / update cloudflared');
+    const setup = el('button', { class: 'btn primary', type: 'button', onclick: setupTunnel }, 'Create tunnel and DNS route');
+    const remove = el('button', { class: 'btn danger', type: 'button', onclick: removeTunnel, hidden: true }, 'Remove tunnel');
+    const field = (label, input) => el('label', { class: 'setup-field' }, el('span', {}, label), input);
+    add(root,
+      el('h2', {}, 'Cloudflare Tunnel'),
+      el('p', { class: 'sub' }, 'Expose this dashboard through your own Cloudflare hostname. The connector runs locally as the dashboard service user; no inbound port needs to be opened.'),
+      status,
+      el('div', { class: 'setup-card' },
+        field('Cloudflare API token', token),
+        field('Account ID', account),
+        field('Zone ID', zone),
+        field('Dashboard hostname', hostname),
+        field('Tunnel name', name),
+        note,
+        install,
+        setup),
+      remove,
+      el('p', { class: 'sub' }, 'Create a Cloudflare API token with Account → Cloudflare Tunnel → Edit and Zone → DNS → Edit. Your token is encrypted before it is stored and is never shown again. Two-factor authentication must be enabled first.'));
+
+    async function refresh() {
+      try {
+        const data = await api('/tunnel/status');
+        if (!data.configured) {
+          status.textContent = data.installed ? 'cloudflared is installed. No tunnel is configured yet.' : 'No tunnel configured. Install cloudflared, then create a tunnel.';
+          remove.hidden = true;
+        } else {
+          status.textContent = `${data.hostname} · Cloudflare: ${data.status} · Connector: ${data.running ? 'running' : 'stopped'} · ${data.connections} connection(s)`;
+          remove.hidden = false;
+          hostname.value = data.hostname;
+          name.value = data.name || name.value;
+          setup.disabled = true;
+        }
+      } catch (error) { status.textContent = error.message; }
+    }
+    async function installBinary() {
+      install.disabled = true; note.textContent = 'Downloading and verifying the latest official cloudflared release…';
+      try {
+        const result = await api('/tunnel/install', { method: 'POST', body: {} });
+        note.textContent = `Installed cloudflared ${result.version}. Connector ${result.running ? 'started' : 'will start after tunnel setup'}.`;
+        toast('cloudflared installed');
+        await refresh();
+      } catch (error) { note.textContent = error.message; }
+      finally { install.disabled = false; }
+    }
+    async function setupTunnel() {
+      setup.disabled = true; note.textContent = 'Creating tunnel, configuring its route and adding DNS…';
+      try {
+        const result = await api('/tunnel/setup', { method: 'POST', body: {
+          apiToken: token.value, accountId: account.value.trim(), zoneId: zone.value.trim(),
+          hostname: hostname.value.trim(), name: name.value.trim()
+        } });
+        token.value = '';
+        note.textContent = result.message;
+        toast('Cloudflare tunnel configured');
+        await refresh();
+      } catch (error) { note.textContent = error.message; }
+      finally { setup.disabled = false; }
+    }
+    async function removeTunnel() {
+      const ok = await confirmDialog({ title: 'Remove Cloudflare Tunnel?', body: 'This removes the tunnel and its DNS record from Cloudflare. It does not delete your Luanti server or playit configuration.', confirmLabel: 'Remove tunnel', danger: true });
+      if (ok === null) return;
+      try { await api('/tunnel', { method: 'DELETE' }); toast('Tunnel removed'); setup.disabled = false; await refresh(); }
+      catch (error) { toast(error.message, 'bad'); }
+    }
+    refresh();
+    return { destroy() {} };
+  },
+};
