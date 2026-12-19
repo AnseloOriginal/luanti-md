@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { getServer, getServers } from '../config.js';
 import { audit } from '../audit.js';
 import { serverSummary } from '../luanti.js';
@@ -22,7 +23,7 @@ export default async function serversRoutes(app) {
     const out = await Promise.all(
       servers.map(async (s) => {
         const service = await serviceStatus(s);
-        return { id: s.id, name: s.name, state: service.state, modsDir: s.modsDir };
+        return { id: s.id, name: s.name, state: service.state, modsDir: s.modsDir, worldLibraryDir: path.dirname(s.worldDir) };
       }),
     );
     return { servers: out };

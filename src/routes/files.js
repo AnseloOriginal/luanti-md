@@ -1,11 +1,12 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { getServer } from '../config.js';
+import { getServer, getServers } from '../config.js';
 import { audit } from '../audit.js';
 
 const MAX_FILE = 2 * 1024 * 1024;
 function selectedRoot(server, area) {
   if (area === 'mods') { if (!server.modsDir) throw new Error('No mods directory is configured for this server'); return server.modsDir; }
+  if (area === 'library') return path.dirname(server.worldDir);
   return server.worldDir;
 }
 const MAX_UPLOAD = 20 * 1024 * 1024;
@@ -85,7 +86,12 @@ export default async function fileRoutes(app) {
     const relative = req.query.path;
     if (!relative || relative === '.') return reply.code(400).send({ error: 'Cannot delete the selected root directory' });
     try {
-      const target = await safeTarget(selectedRoot(req.fileServer, req.query.area), relative);
+      const root = selectedRoot(req.fileServer, req.query.area);
+      const target = await safeTarget(root, relative);
+      if (req.query.area === 'library') {
+        const registered = getServers().some(server => inside(target, path.resolve(server.worldDir)) || path.resolve(server.worldDir) === target);
+        if (registered) return reply.code(409).send({ error: 'This folder contains a registered server world and cannot be deleted from the library.' });
+      }
       const st = await fs.lstat(target);
       if (st.isSymbolicLink()) return reply.code(400).send({ error: 'Symbolic links cannot be deleted here' });
       await fs.rm(target, { recursive: st.isDirectory(), force: false });

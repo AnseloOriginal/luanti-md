@@ -14,7 +14,7 @@ export default {
     const folderUpload = el('input', { type: 'file', multiple: true, webkitdirectory: true, hidden: true, onchange: uploadFiles });
     const areaSelect = el('select', { class: 'field', onchange: () => { area = areaSelect.value; current = ''; load(); } },
       el('option', { value: 'world' }, 'World files'),
-      ...(ctx.server.modsDir ? [el('option', { value: 'mods' }, 'Server mods')] : []));
+      el('option', { value: 'library' }, 'World library / Upload worlds'),\n      ...(ctx.server.modsDir ? [el('option', { value: 'mods' }, 'Server mods')] : []));
     const uploadBtn = el('button', { class: 'btn', type: 'button', onclick: () => upload.click() }, 'Upload files');
     const folderUploadBtn = el('button', { class: 'btn', type: 'button', onclick: () => folderUpload.click() }, 'Upload folder');
     const folderBtn = el('button', { class: 'btn', type: 'button', onclick: newFolder }, 'New folder');
