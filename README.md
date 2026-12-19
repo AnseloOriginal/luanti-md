@@ -7,10 +7,10 @@ A lightweight web dashboard for managing Luanti servers on Linux. It runs on the
 - Server status and systemd start / stop / restart
 - Live logs, player management, broadcasts and registered-player list
 - Luanti configuration editor with backup and concurrent-edit protection
-- Dashboard-first server registration with discovery of common world, config and systemd locations
+- Dashboard-first server registration and editing with discovery of common world, config and systemd locations
 - SQLite-backed server registry and administrator credentials; existing `servers.json` and `users.json` are migrated automatically on first launch
 - World-scoped file manager: browse, upload (20 MB per file), edit text files (2 MB), create folders and delete files
-- Hashed administrator passwords, rate limiting, CSRF header checks, HttpOnly sessions and audit log
+- Hashed administrator passwords stored in SQLite (legacy `users.json` is migrated), rate limiting, CSRF header checks, HttpOnly sessions and audit log
 
 ## Requirements
 

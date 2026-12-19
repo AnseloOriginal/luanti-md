@@ -12,7 +12,7 @@ export default {
       name: el('input', { class:'field', required:true, maxlength:80 }),
       worldDir: el('input', { class:'field', required:true }),
       unit: el('input', { class:'field', placeholder:'luanti.service' }),
-      systemd: el('select', { class:'field' }, el('option',{value:'system'},'System service'),el('option',{value:'user'},'User service')),
+      systemd: el('select', { class:'field' }, el('option',{value:'system'},'System service'),el('option',{value:'user'},'User service')),\n      sudo: el('input', { type:'checkbox' }),
       configFile: el('input', { class:'field', placeholder:'/path/to/luanti.conf' }),
       logFile: el('input', { class:'field', placeholder:'/path/to/debug.txt' }),
     };
@@ -20,7 +20,7 @@ export default {
     const save=el('button',{class:'btn primary',type:'submit'},'Save server settings');
     const remove=el('button',{class:'btn danger',type:'button',onclick:removeServer},'Remove server');
     add(form,field('Server ID',fields.id),field('Display name',fields.name),field('World directory',fields.worldDir),
-      field('systemd unit',fields.unit),field('Service type',fields.systemd),field('Configuration file',fields.configFile),
+      field('systemd unit',fields.unit),field('Service type',fields.systemd),field('Use sudo for system service control',fields.sudo),field('Configuration file',fields.configFile),
       field('Log file',fields.logFile),save,note);
     add(root,el('h2',{},'Server settings'),el('p',{class:'sub'},'These settings are stored in the dashboard database. Removing a server only removes it from this dashboard; it does not delete its world or stop the service.'),form,remove);
     form.addEventListener('submit',async e=>{
@@ -28,7 +28,7 @@ export default {
       try{
         await api('/servers',{method:'POST',body:{
           id:fields.id.value,name:fields.name.value.trim(),worldDir:fields.worldDir.value.trim(),
-          unit:fields.unit.value.trim()||null,systemd:fields.systemd.value,
+          unit:fields.unit.value.trim()||null,systemd:fields.systemd.value,sudo:fields.sudo.checked,
           configFile:fields.configFile.value.trim()||null,logFile:fields.logFile.value.trim()||null
         }});
         toast('Server settings saved');note.textContent='Saved. Reloading server details…';
@@ -43,7 +43,7 @@ export default {
       catch(error){toast(error.message,'bad');}
     }
     api('/servers/'+encodeURIComponent(ctx.server.id)+'/settings').then(({server})=>{
-      for(const key of Object.keys(fields))if(key!=='id')fields[key].value=server[key]??'';
+      for(const key of Object.keys(fields))if(key!=='id'){if(fields[key].type==='checkbox')fields[key].checked=Boolean(server[key]);else fields[key].value=server[key]??'';}
     }).catch(error=>{note.textContent=error.message;});
     return { destroy(){} };
   },

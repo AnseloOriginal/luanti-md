@@ -25,4 +25,17 @@ test('server validation rejects unsafe ids and relative world paths', () => {
   assert.throws(() => config.saveServer({ id:'ok', worldDir:'relative/world' }), /absolute path/);
 });
 
+test('administrator credentials are stored in SQLite and password policy is enforced', async () => {
+  const auth = await import('../src/auth.js');
+  assert.equal(auth.ensureAdmin() === null, false);
+  const user = config.getUserRecord('admin');
+  assert.ok(user.passwordHash.startsWith('scrypt
+));
+  assert.equal(auth.ensureAdmin(), null);
+  assert.throws(() => auth.setPassword('admin', 'short'), /10 characters/);
+  auth.setPassword('admin', 'a-strong-test-password');
+  assert.ok(config.getUserRecord('admin').passwordHash.startsWith('scrypt
+));
+});
+
 test.after(() => fs.rmSync(data, { recursive:true, force:true }));
