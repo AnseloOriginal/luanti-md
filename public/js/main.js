@@ -68,7 +68,8 @@ function renderEmpty(){
   const name=el('input',{class:'field',placeholder:'Server display name'});
   const unit=el('input',{class:'field',placeholder:'luanti.service (optional)'});
   const configPath=el('input',{class:'field',placeholder:'/path/to/luanti.conf (optional)'});
-  const log=el('input',{class:'field',placeholder:'/path/to/debug.txt (optional)'});\n  const sudo=el('input',{type:'checkbox'});
+  const log=el('input',{class:'field',placeholder:'/path/to/debug.txt (optional)'});
+  const sudo=el('input',{type:'checkbox'});
   const systemd=el('select',{class:'field'},el('option',{value:'system'},'System service'),el('option',{value:'user'},'User service'));
   const note=el('p',{class:'sub'});
   const discovered=el('div',{class:'file-list'});

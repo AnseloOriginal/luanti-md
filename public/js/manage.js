@@ -12,7 +12,8 @@ export default {
       name: el('input', { class:'field', required:true, maxlength:80 }),
       worldDir: el('input', { class:'field', required:true }),
       unit: el('input', { class:'field', placeholder:'luanti.service' }),
-      systemd: el('select', { class:'field' }, el('option',{value:'system'},'System service'),el('option',{value:'user'},'User service')),\n      sudo: el('input', { type:'checkbox' }),
+      systemd: el('select', { class:'field' }, el('option',{value:'system'},'System service'),el('option',{value:'user'},'User service')),
+      sudo: el('input', { type:'checkbox' }),
       configFile: el('input', { class:'field', placeholder:'/path/to/luanti.conf' }),
       logFile: el('input', { class:'field', placeholder:'/path/to/debug.txt' }),
     };
