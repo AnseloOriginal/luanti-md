@@ -22,7 +22,7 @@ export default async function serversRoutes(app) {
     const out = await Promise.all(
       servers.map(async (s) => {
         const service = await serviceStatus(s);
-        return { id: s.id, name: s.name, state: service.state };
+        return { id: s.id, name: s.name, state: service.state, modsDir: s.modsDir };
       }),
     );
     return { servers: out };

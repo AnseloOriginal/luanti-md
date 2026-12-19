@@ -54,8 +54,8 @@ if (db.prepare('SELECT COUNT(*) AS n FROM servers').get().n === 0 && fs.existsSy
     const list = Array.isArray(parsed) ? parsed : parsed.servers;
     if (Array.isArray(list)) for (const item of list) {
       const s = normalize(item);
-      db.prepare(`INSERT OR IGNORE INTO servers(id,name,unit,systemd,sudo,worldDir,configFile,logFile)
-        VALUES(?,?,?,?,?,?,?,?)`).run(s.id,s.name,s.unit,s.systemd,s.sudo?1:0,s.worldDir,s.modsDir,s.configFile,s.logFile);
+      db.prepare(`INSERT OR IGNORE INTO servers(id,name,unit,systemd,sudo,worldDir,modsDir,configFile,logFile)
+        VALUES(?,?,?,?,?,?,?,?,?)`).run(s.id,s.name,s.unit,s.systemd,s.sudo?1:0,s.worldDir,s.modsDir,s.configFile,s.logFile);
     }
     fs.renameSync(legacy, `${legacy}.migrated`);
   } catch (error) {
@@ -74,7 +74,7 @@ export function saveServer(raw) {
     VALUES(?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)
     ON CONFLICT(id) DO UPDATE SET name=excluded.name,unit=excluded.unit,systemd=excluded.systemd,
     sudo=excluded.sudo,worldDir=excluded.worldDir,modsDir=excluded.modsDir,configFile=excluded.configFile,logFile=excluded.logFile,
-    updatedAt=CURRENT_TIMESTAMP`).run(s.id,s.name,s.unit,s.systemd,s.sudo?1:0,s.worldDir,s.configFile,s.logFile);
+    updatedAt=CURRENT_TIMESTAMP`).run(s.id,s.name,s.unit,s.systemd,s.sudo?1:0,s.worldDir,s.modsDir,s.configFile,s.logFile);
   return s;
 }
 export function removeServer(id) { return db.prepare('DELETE FROM servers WHERE id=?').run(id).changes > 0; }

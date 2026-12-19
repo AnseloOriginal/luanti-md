@@ -34,7 +34,7 @@ export default {
           modsDir:fields.modsDir.value.trim()||null,configFile:fields.configFile.value.trim()||null,logFile:fields.logFile.value.trim()||null
         }});
         toast('Server settings saved');note.textContent='Saved. Reloading server details…';
-        await ctx.refresh();location.hash='#/'+ctx.server.id+'/manage';
+        await ctx.refreshServers();await ctx.refresh();location.hash='#/'+ctx.server.id+'/manage';
       }catch(error){note.textContent=error.message;}
       finally{save.disabled=false;}
     });

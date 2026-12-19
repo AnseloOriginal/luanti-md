@@ -50,10 +50,10 @@ export default async function fileRoutes(app) {
 
   app.get('/api/servers/:id/files/read', async (req, reply) => {
     try {
-      const target = await safeTarget(req.fileServer.worldDir, req.query.path || '');
+      const target = await safeTarget(selectedRoot(req.fileServer, req.query.area), req.query.path || '');
       const st = await fs.stat(target);
       if (!st.isFile() || st.size > MAX_FILE) return reply.code(413).send({ error: 'Only files up to 2 MB can be edited here' });
-      return { path: path.relative(req.fileServer.worldDir, target), content: await fs.readFile(target, 'utf8'), mtime: st.mtimeMs };
+      return { path: path.relative(selectedRoot(req.fileServer, req.query.area), target), content: await fs.readFile(target, 'utf8'), mtime: st.mtimeMs };
     } catch (e) { return reply.code(400).send({ error: e.message }); }
   });
 
@@ -100,10 +100,10 @@ export default async function fileRoutes(app) {
     const bytes = Buffer.from(data, 'base64');
     if (!bytes.length || bytes.length > MAX_UPLOAD) return reply.code(413).send({ error: 'Uploads must be between 1 byte and 20 MB' });
     try {
-      const target = await safeTarget(req.fileServer.worldDir, path.join(parent || '', name));
+      const target = await safeTarget(selectedRoot(req.fileServer, req.body.area), path.join(parent || '', name));
       try { await fs.lstat(target); return reply.code(409).send({ error: 'A file with that name already exists' }); } catch (e) { if (e.code !== 'ENOENT') throw e; }
       await fs.writeFile(target, bytes, { flag: 'wx', mode: 0o640 });
-      audit(req.user, req.fileServer.id, `file uploaded: ${path.relative(req.fileServer.worldDir,target)} (${bytes.length} bytes)`);
+      audit(req.user, req.fileServer.id, `file uploaded: ${path.relative(selectedRoot(req.fileServer, req.body.area),target)} (${bytes.length} bytes)`);
       return { ok: true };
     } catch (e) { return reply.code(400).send({ error: e.message }); }
   });

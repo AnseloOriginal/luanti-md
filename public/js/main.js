@@ -113,7 +113,7 @@ function stopView(){if(S.view?.destroy)S.view.destroy();S.view=null;S.tabId=null
 function mountTab(tabId){
   if(S.view?.destroy)S.view.destroy();clear(S.page.panel);S.tabId=tabId;
   const tab=TABS.find(t=>t.id===tabId);const server=S.servers.find(s=>s.id===S.serverId);
-  S.view=tab.mount(S.page.panel,{server,getStatus:()=>S.status,refresh:refreshStatus,goto,hasTab:id=>TABS.some(t=>t.id===id)});
+  S.view=tab.mount(S.page.panel,{server,getStatus:()=>S.status,refresh:refreshStatus,refreshServers,goto,hasTab:id=>TABS.some(t=>t.id===id)});
 }
 function updateHeader(){
   const st=S.status;if(!st||!S.page)return;const state=st.service.state;S.page.chip.className=`chip state-${state}`;S.page.chip.textContent=stateText(state);

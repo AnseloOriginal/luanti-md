@@ -59,7 +59,7 @@ export default async function setupRoutes(app) {
     if (!body.worldDir || !path.isAbsolute(body.worldDir)) return reply.code(400).send({ error: 'Choose an absolute world directory' });
     const worldDir = path.resolve(body.worldDir);
     if (!(await exists(path.join(worldDir, 'world.mt')))) return reply.code(400).send({ error: 'That directory does not contain world.mt; choose a Luanti world directory.' });
-    if (body.configFile && !(await exists(body.configFile))) return reply.code(400).send({ error: 'The selected configuration file does not exist.' });
+    if (body.configFile && !(await exists(body.configFile))) return reply.code(400).send({ error: 'The selected configuration file does not exist.' });\n    if (body.modsDir) { try { if (!(await fs.stat(body.modsDir)).isDirectory()) return reply.code(400).send({ error: 'The mods path must be a directory.' }); } catch { return reply.code(400).send({ error: 'The selected mods directory does not exist or is not accessible.' }); } }
     try {
       const server = saveServer({ ...body, worldDir });
       audit(req.user, server.id, 'server registered or updated from setup');
