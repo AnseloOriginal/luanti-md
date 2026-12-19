@@ -16,7 +16,10 @@ const db = new DatabaseSync(path.join(DATA_DIR, 'dashboard.sqlite'));
 db.exec(`
   PRAGMA journal_mode = WAL;
   PRAGMA foreign_keys = ON;
-  CREATE TABLE IF NOT EXISTS users (\n    username TEXT PRIMARY KEY, passwordHash TEXT NOT NULL, updatedAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP\n  );\n  CREATE TABLE IF NOT EXISTS servers (
+  CREATE TABLE IF NOT EXISTS users (
+    username TEXT PRIMARY KEY, passwordHash TEXT NOT NULL, updatedAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+  CREATE TABLE IF NOT EXISTS servers (
     id TEXT PRIMARY KEY, name TEXT NOT NULL, unit TEXT, systemd TEXT NOT NULL DEFAULT 'system',
     sudo INTEGER NOT NULL DEFAULT 0, worldDir TEXT NOT NULL, configFile TEXT, logFile TEXT,
     createdAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updatedAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
