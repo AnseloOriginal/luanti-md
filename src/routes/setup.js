@@ -43,6 +43,14 @@ export default async function setupRoutes(app) {
     return { worlds, configs, units };
   });
 
+
+  app.get('/api/servers/:id/settings', async (req, reply) => {
+    const { getServer } = await import('../config.js');
+    const server = getServer(req.params.id);
+    if (!server) return reply.code(404).send({ error: 'Unknown server' });
+    return { server };
+  });
+
   app.post('/api/servers', async (req, reply) => {
     const body = req.body || {};
     if (!body.worldDir || !path.isAbsolute(body.worldDir)) return reply.code(400).send({ error: 'Choose an absolute world directory' });

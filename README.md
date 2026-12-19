@@ -8,7 +8,7 @@ A lightweight web dashboard for managing Luanti servers on Linux. It runs on the
 - Live logs, player management, broadcasts and registered-player list
 - Luanti configuration editor with backup and concurrent-edit protection
 - Dashboard-first server registration with discovery of common world, config and systemd locations
-- SQLite-backed server registry; existing `data/servers.json` is migrated automatically on first launch
+- SQLite-backed server registry and administrator credentials; existing `servers.json` and `users.json` are migrated automatically on first launch
 - World-scoped file manager: browse, upload (20 MB per file), edit text files (2 MB), create folders and delete files
 - Hashed administrator passwords, rate limiting, CSRF header checks, HttpOnly sessions and audit log
 
@@ -33,7 +33,7 @@ On first launch, a random admin password is printed once in the application log.
 
 Sign in, select **Discover installation**, and choose a detected world. If discovery cannot find it, enter the absolute world directory manually. A valid Luanti world contains `world.mt`. The server registry is stored in `data/dashboard.sqlite`; you do not need to edit JSON configuration files.
 
-Legacy `data/servers.json` is imported automatically if the SQLite registry is empty, then renamed to `servers.json.migrated`. Keep a backup until you confirm the migrated server appears correctly.
+Legacy `data/servers.json` is imported automatically if the SQLite registry is empty, then renamed to `servers.json.migrated`. Existing `users.json` credentials are also migrated and the old file is renamed to `users.json.migrated`. Keep backups until you confirm the migration.
 
 ## File manager
 

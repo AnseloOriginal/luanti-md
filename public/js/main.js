@@ -5,8 +5,9 @@ import logs from './logs.js';
 import players from './players.js';
 import config from './config.js';
 import files from './files.js';
+import manage from './manage.js';
 
-const TABS = [overview, players, logs, config, files];
+const TABS = [overview, players, logs, config, files, manage];
 const app = document.getElementById('app');
 const S = { servers: [], serverId: null, tabId: 'overview', status: null, view: null, ui: null, timer: null, fast: 0, pending: false };
 setUnauthorizedHandler(() => showLogin());
@@ -45,7 +46,7 @@ async function changePassword(){
   if(current===null)return;
   const next=await confirmDialog({title:'New password',body:'At least 10 characters.',confirmLabel:'Change password',input:{label:'New password',placeholder:'New password',maxlength:200}});
   if(next===null)return;
-  try{await api('/password',{method:'POST',body:{current,next}});toast('Password changed');}catch(e){toast(e.message,'bad');}
+  try{await api('/password',{method:'POST',body:{current,next}});toast('Password changed. Sign in again.');showLogin();}catch(e){toast(e.message,'bad');}
 }
 function route(){
   const [,id,tab]=location.hash.split('/');
