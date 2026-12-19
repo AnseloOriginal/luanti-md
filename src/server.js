@@ -13,7 +13,7 @@ import fileRoutes from './routes/files.js';
 const app = Fastify({
   logger: { level: process.env.LOG_LEVEL || 'info' },
   trustProxy: settings.trustProxy,
-  bodyLimit: 24 * 1024 * 1024,
+  bodyLimit: 28 * 1024 * 1024,
 });
 
 app.addHook('onSend', async (req, reply) => {
