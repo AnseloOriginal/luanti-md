@@ -1,0 +1,60 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const data = fs.mkdtempSync(path.join(os.tmpdir(), 'luanti-md-app-test-'));
+const worldDir = path.join(data, 'worlds', 'survival');
+fs.mkdirSync(worldDir, { recursive:true });
+fs.writeFileSync(path.join(worldDir, 'world.mt'), 'gameid = minetest\n');
+process.env.DASHBOARD_DATA = data;
+process.env.DASHBOARD_ADMIN_PASSWORD = 'integration-test-password';
+
+const { buildApp } = await import('../src/app.js');
+const { app } = await buildApp({ logger:false });
+
+test('application boots, serves the UI, authenticates and protects management routes', async () => {
+  const page = await app.inject({ method:'GET', url:'/' });
+  assert.equal(page.statusCode, 200);
+  assert.match(page.headers['content-security-policy'], /default-src 'self'/);
+  assert.equal((await app.inject({ method:'GET', url:'/api/servers' })).statusCode, 401);
+
+  const login = await app.inject({
+    method:'POST', url:'/api/login',
+    headers:{ 'x-requested-with':'ldm' },
+    payload:{ username:'admin', password:'integration-test-password' },
+  });
+  assert.equal(login.statusCode, 200);
+  const cookie = login.headers['set-cookie'].split(';')[0];
+  const session = await app.inject({ method:'GET', url:'/api/session', headers:{ cookie } });
+  assert.deepEqual(session.json(), { user:'admin', totp:false });
+
+  const denied = await app.inject({
+    method:'POST', url:'/api/servers',
+    headers:{ cookie, 'x-requested-with':'ldm' },
+    payload:{ id:'survival', worldDir },
+  });
+  assert.equal(denied.statusCode, 400);
+  assert.match(denied.json().error, /filesystem root|absolute path|world/i);
+
+  const added = await app.inject({
+    method:'POST', url:'/api/servers',
+    headers:{ cookie, 'x-requested-with':'ldm' },
+    payload:{ id:'survival', name:'Survival', worldDir, systemd:'system', sudo:false },
+  });
+  assert.equal(added.statusCode, 200, added.body);
+  assert.equal(added.json().server.id, 'survival');
+
+  const list = await app.inject({ method:'GET', url:'/api/servers', headers:{ cookie } });
+  assert.equal(list.statusCode, 200);
+  assert.equal(list.json().servers[0].id, 'survival');
+
+  const traversal = await app.inject({ method:'GET', url:'/api/servers/survival/files?area=world&path=..%2F..', headers:{ cookie } });
+  assert.ok(traversal.statusCode >= 400 && traversal.statusCode < 500);
+});
+
+test.after(async () => {
+  await app.close();
+  fs.rmSync(data, { recursive:true, force:true });
+});
