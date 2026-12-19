@@ -42,9 +42,15 @@ export default {
     }
 
     async function ban(p) {
-      const ok = await confirmDialog({ title: `Ban ${p.name}?`, body: `Luanti bans by IP address (${p.address || 'unknown'}), so anyone sharing that address is blocked too.`, confirmLabel: 'Ban player', danger: true });
-      if (ok === null) return;
-      act(`/players/${encodeURIComponent(p.name)}/ban`, {}, `Banned ${p.name}`);
+      const reason = await confirmDialog({
+        title: `Ban ${p.name}?`,
+        body: 'They are removed now and cannot rejoin until you unban them. The ban is by player name, so other players on the same connection are not affected.',
+        confirmLabel: 'Ban player',
+        danger: true,
+        input: { label: 'Reason', placeholder: 'Reason (optional)', maxlength: 200 },
+      });
+      if (reason === null) return;
+      act(`/players/${encodeURIComponent(p.name)}/ban`, { reason }, `Banned ${p.name}`);
     }
 
     async function unban(entry) {
@@ -86,6 +92,7 @@ export default {
         return;
       }
       const online = new Set(data.online.map((p) => p.name));
+      const banned = new Set(data.blocked.map((b) => b.name.toLowerCase()));
       const matching = data.registered.filter((p) => !search || p.name.toLowerCase().includes(search));
       const rows = matching.slice(0, SHOW_LIMIT).map((p) =>
         el(
@@ -94,11 +101,20 @@ export default {
           el('th', { scope: 'row' }, p.name),
           el('td', {}, online.has(p.name) ? 'Online now' : timeAgo(p.lastLogin)),
           el('td', { class: 'privs' }, p.privs.length ? p.privs.join(', ') : 'None'),
+          el(
+            'td',
+            { class: 'row-actions' },
+            banned.has(p.name.toLowerCase())
+              ? el('span', { class: 'sub' }, 'Banned')
+              : data.live
+                ? el('button', { class: 'btn small danger', type: 'button', onclick: () => ban(p) }, 'Ban')
+                : null,
+          ),
         ),
       );
       add(
         registeredBox,
-        table(['Player', 'Last seen', 'Privileges'], rows, search ? 'No players match that search.' : 'No players have joined this world yet.'),
+        table(['Player', 'Last seen', 'Privileges', ''], rows, search ? 'No players match that search.' : 'No players have joined this world yet.'),
         matching.length > SHOW_LIMIT ? el('p', { class: 'sub' }, `Showing ${SHOW_LIMIT} of ${matching.length}. Search to narrow the list.`) : null,
       );
     }
@@ -121,6 +137,29 @@ export default {
         ),
       );
 
+      const bannedRows = [
+        ...data.blocked.map((b) =>
+          el(
+            'tr',
+            {},
+            el('th', { scope: 'row' }, b.name),
+            el('td', {}, b.reason || 'No reason given'),
+            el('td', {}, b.time ? timeAgo(new Date(b.time * 1000).toISOString()) : ''),
+            el('td', { class: 'row-actions' }, el('button', { class: 'btn small', type: 'button', onclick: () => unban(b) }, 'Unban')),
+          ),
+        ),
+        ...data.bans.map((b) =>
+          el(
+            'tr',
+            {},
+            el('th', { scope: 'row' }, b.name || b.ip),
+            el('td', {}, `Old IP ban${b.ip ? ` (${b.ip})` : ''}`),
+            el('td', {}, ''),
+            el('td', { class: 'row-actions' }, el('button', { class: 'btn small', type: 'button', onclick: () => unban(b) }, 'Unban')),
+          ),
+        ),
+      ];
+
       add(
         body,
         !data.live ? el('p', { class: 'notice' }, 'Live player data is unavailable. Start the server with the dashboard_bridge mod enabled to see who is online and to kick, ban or message players.') : null,
@@ -129,12 +168,8 @@ export default {
         el(
           'section',
           { class: 'section' },
-          el('h2', {}, `Banned (${data.bans.length})`),
-          table(
-            ['Player', 'IP address', ''],
-            data.bans.map((b) => el('tr', {}, el('th', { scope: 'row' }, b.name || 'Unknown'), el('td', {}, b.ip), el('td', { class: 'row-actions' }, el('button', { class: 'btn small', type: 'button', onclick: () => unban(b) }, 'Unban')))),
-            'No active bans.',
-          ),
+          el('h2', {}, `Banned (${bannedRows.length})`),
+          table(['Player', 'Reason', 'Banned', ''], bannedRows, 'Nobody is banned.'),
         ),
         el('section', { class: 'section' }, el('h2', {}, `All players (${data.registered.length})`), searchInput, registeredBox),
       );

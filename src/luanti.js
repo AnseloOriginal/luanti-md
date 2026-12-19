@@ -38,7 +38,13 @@ export async function readBridge(server) {
     const [text, st] = await Promise.all([fs.readFile(file, 'utf8'), fs.stat(file)]);
     const data = JSON.parse(text);
     const ageMs = Date.now() - st.mtimeMs;
-    return { ...data, players: Array.isArray(data.players) ? data.players : [], ageMs, fresh: ageMs < 15000 };
+    return {
+      ...data,
+      players: Array.isArray(data.players) ? data.players : [],
+      blocked: Array.isArray(data.blocked) ? data.blocked : [],
+      ageMs,
+      fresh: ageMs < 15000,
+    };
   } catch {
     return null;
   }
