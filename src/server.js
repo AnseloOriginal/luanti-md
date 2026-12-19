@@ -1,0 +1,36 @@
+import path from 'node:path';
+import Fastify from 'fastify';
+import fastifyStatic from '@fastify/static';
+import { ROOT, settings } from './config.js';
+import { ensureAdmin, registerAuth } from './auth.js';
+
+const app = Fastify({
+  logger: { level: process.env.LOG_LEVEL || 'info' },
+  trustProxy: settings.trustProxy,
+});
+
+app.addHook('onSend', async (req, reply) => {
+  reply.header('X-Content-Type-Options', 'nosniff');
+  reply.header('Referrer-Policy', 'no-referrer');
+  reply.header('X-Frame-Options', 'DENY');
+  reply.header(
+    'Content-Security-Policy',
+    "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+  );
+  if (req.url.startsWith('/api/')) reply.header('Cache-Control', 'no-store');
+});
+
+await registerAuth(app);
+
+// ROUTES-BEGIN
+// ROUTES-END
+
+await app.register(fastifyStatic, { root: path.join(ROOT, 'public') });
+
+const firstPassword = ensureAdmin();
+if (firstPassword) {
+  app.log.warn(`First run: created user "admin" with password: ${firstPassword}`);
+  app.log.warn('Change it after signing in, or reset it with: npm run user -- admin <new-password>');
+}
+
+await app.listen({ host: settings.host, port: settings.port });
