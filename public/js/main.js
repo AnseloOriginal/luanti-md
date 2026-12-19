@@ -75,7 +75,7 @@ function renderEmpty(){
   const form=el('form',{class:'setup-card',onsubmit:async e=>{
     e.preventDefault();note.textContent='Saving server…';
     try{await api('/servers',{method:'POST',body:{id:id.value.trim(),name:name.value.trim()||id.value.trim(),worldDir:world.value.trim(),unit:unit.value.trim()||null,systemd:systemd.value,configFile:configPath.value.trim()||null,logFile:log.value.trim()||null}});
-      toast('Server added');await refreshServers();location.hash=\`#/${id.value.trim()}/overview\`;
+      toast('Server added');await refreshServers();location.hash = '#/' + encodeURIComponent(id.value.trim()) + '/overview';
     }catch(err){note.textContent=err.message;}
   }},field('Server ID',id),field('Display name',name),field('World directory',world),field('systemd unit',unit),field('Service type',systemd),field('Configuration file',configPath),field('Log file',log),el('button',{class:'btn primary',type:'submit'},'Add server'),note);
   const discover=el('button',{class:'btn',type:'button',onclick:async()=>{
