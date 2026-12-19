@@ -10,7 +10,7 @@ A lightweight web dashboard for managing Luanti servers on Linux. It runs on the
 - Cloudflare Tunnel setup, DNS routing, verified cloudflared installation and connector supervision (requires TOTP)
 - Dashboard-first server registration and editing with discovery of common world, config and systemd locations
 - SQLite-backed server registry and administrator credentials; existing `servers.json` and `users.json` are migrated automatically on first launch
-- World and server-mod file manager: browse, upload files or complete folders (20 MB per file), edit text files (2 MB), create folders and delete files
+- Manual and scheduled compressed world backups, history, download, retention and safe restore (requires the Luanti service to be stopped for restore; a safety backup is made first)\n- World and server-mod file manager: browse, upload files or complete folders (20 MB per file), edit text files (2 MB), create folders and delete files
 - Hashed administrator passwords and encrypted TOTP secrets stored in SQLite, rate limiting, CSRF header checks, HttpOnly sessions and audit log
 
 ## Requirements
@@ -58,4 +58,4 @@ See `deploy/luanti-dashboard.service`. The service account should have least-pri
 
 ## Not yet implemented
 
-Safe ZIP/world import and restore, mod catalog/ContentDB management, scheduled backups, resource monitoring and dashboard self-update/rollback. These require separate tested stages; they are not implied by the current setup wizard.
+Safe ZIP/world import, mod catalog/ContentDB management, resource monitoring and dashboard self-update/rollback. Scheduled backups and world restore are implemented; online backups are best-effort snapshots and may not be transactionally consistent while Luanti is writing to its database. These require separate tested stages; they are not implied by the current setup wizard.

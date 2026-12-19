@@ -10,6 +10,7 @@ import configRoutes from './routes/config.js';
 import setupRoutes from './routes/setup.js';
 import fileRoutes from './routes/files.js';
 import tunnelRoutes from './routes/tunnel.js';
+import backupRoutes from './routes/backups.js';
 
 export async function buildApp(options = {}) {
   const app = Fastify({
@@ -33,6 +34,7 @@ export async function buildApp(options = {}) {
   await app.register(playersRoutes);
   await app.register(configRoutes);
   await app.register(fileRoutes);
+  await app.register(backupRoutes);
   await app.register(tunnelRoutes);
   await app.register(fastifyStatic, { root: path.join(ROOT, 'public') });
 
