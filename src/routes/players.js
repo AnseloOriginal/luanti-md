@@ -30,6 +30,7 @@ export default async function playersRoutes(app) {
       registered: registered.players,
       authBackend: registered.backend,
       registeredError: registered.error || null,
+      blocked: live ? bridge.blocked : [],
       bans,
     };
   });
@@ -46,24 +47,27 @@ export default async function playersRoutes(app) {
     return { ok: true };
   });
 
-  // Luanti bans by IP address, so the player must be connected for the ban to take effect.
+  // Bans are by player name (see the bridge mod). Works for offline players too.
   app.post('/api/servers/:id/players/:name/ban', async (req, reply) => {
     const { name } = req.params;
     if (!NAME_RE.test(name)) return reply.code(400).send({ error: 'Invalid player name' });
     const bridge = await requireLive(req, reply);
     if (!bridge) return;
-    if (!bridge.players.some((p) => p.name === name)) return reply.code(404).send({ error: `${name} must be online to be banned (Luanti bans by IP address)` });
-    await sendCommand(req.lserver, { type: 'ban', name });
-    audit(req.user, req.lserver.id, `ban ${name}`);
+    const reason = clean((req.body || {}).reason, 200);
+    await sendCommand(req.lserver, { type: 'block', name, reason });
+    audit(req.user, req.lserver.id, `ban ${name}${reason ? `: ${reason}` : ''}`);
     return { ok: true };
   });
 
+  // Lifts a name ban made here and, if the name or address is in the old IP ban list, that entry too.
   app.post('/api/servers/:id/unban', async (req, reply) => {
     const target = clean((req.body || {}).target, 80);
     if (!/^[A-Za-z0-9_.:-]{1,80}$/.test(target)) return reply.code(400).send({ error: 'Invalid player name or IP address' });
     const bridge = await requireLive(req, reply);
     if (!bridge) return;
-    await sendCommand(req.lserver, { type: 'unban', target });
+    if (bridge.blocked.some((b) => b.name.toLowerCase() === target.toLowerCase())) await sendCommand(req.lserver, { type: 'unblock', name: target });
+    const ipBans = await bannedEntries(req.lserver);
+    if (ipBans.some((b) => b.name === target || b.ip === target)) await sendCommand(req.lserver, { type: 'unban', target });
     audit(req.user, req.lserver.id, `unban ${target}`);
     return { ok: true };
   });

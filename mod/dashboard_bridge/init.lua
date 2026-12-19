@@ -18,6 +18,30 @@ do
 	if f then f:close() end
 end
 
+-- Bans are by player name, not IP address. Behind a tunnel such as playit every player
+-- can arrive from the same address, so Luanti's built-in IP ban would block everyone.
+local storage = core.get_mod_storage()
+local blocked = {}
+do
+	local saved = storage:get_string("blocked")
+	if saved ~= "" then
+		local parsed = core.parse_json(saved)
+		if type(parsed) == "table" then blocked = parsed end
+	end
+end
+
+local function save_blocked()
+	storage:set_string("blocked", core.write_json(blocked))
+end
+
+core.register_on_prejoinplayer(function(name)
+	local entry = blocked[name:lower()]
+	if entry then
+		local reason = entry.reason and entry.reason ~= "" and (" Reason: " .. entry.reason) or ""
+		return "You are banned from this server." .. reason
+	end
+end)
+
 local function clip(value, max)
 	value = tostring(value or "")
 	value = value:gsub("[%c]", " ")
@@ -60,6 +84,11 @@ local function write_status()
 	for _, player in ipairs(core.get_connected_players()) do
 		players[#players + 1] = player_entry(player)
 	end
+	local blocked_list = {}
+	for _, entry in pairs(blocked) do
+		blocked_list[#blocked_list + 1] = { name = entry.name, reason = entry.reason, time = entry.time }
+	end
+	table.sort(blocked_list, function(a, b) return a.name:lower() < b.name:lower() end)
 	local version = core.get_version()
 	local data = {
 		time = os.time(),
@@ -69,6 +98,7 @@ local function write_status()
 		max_lag = core.get_server_max_lag and core.get_server_max_lag() or nil,
 		uptime = core.get_server_uptime and core.get_server_uptime() or nil,
 		players = players,
+		blocked = blocked_list,
 	}
 	core.safe_file_write(status_path, core.write_json(data))
 end
@@ -83,12 +113,24 @@ function handlers.kick(cmd)
 	core.log("action", "[dashboard_bridge] kicked " .. name)
 end
 
-function handlers.ban(cmd)
+function handlers.block(cmd)
 	local name = clip(cmd.name, 40)
 	if name == "" then return end
-	if core.ban_player(name) then
-		core.log("action", "[dashboard_bridge] banned " .. name)
+	local reason = clip(cmd.reason, 200)
+	blocked[name:lower()] = { name = name, reason = reason, time = os.time() }
+	save_blocked()
+	if core.get_player_by_name(name) then
+		core.kick_player(name, "You have been banned." .. (reason ~= "" and (" Reason: " .. reason) or ""))
 	end
+	core.log("action", "[dashboard_bridge] banned " .. name)
+end
+
+function handlers.unblock(cmd)
+	local name = clip(cmd.name, 40)
+	if name == "" then return end
+	blocked[name:lower()] = nil
+	save_blocked()
+	core.log("action", "[dashboard_bridge] unbanned " .. name)
 end
 
 function handlers.unban(cmd)
