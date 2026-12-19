@@ -16,6 +16,9 @@ const db = new DatabaseSync(path.join(DATA_DIR, 'dashboard.sqlite'));
 db.exec(`
   PRAGMA journal_mode = WAL;
   PRAGMA foreign_keys = ON;
+  CREATE TABLE IF NOT EXISTS totp (
+    username TEXT PRIMARY KEY, secretCiphertext TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 0, lastStep INTEGER NOT NULL DEFAULT 0
+  );
   CREATE TABLE IF NOT EXISTS users (
     username TEXT PRIMARY KEY, passwordHash TEXT NOT NULL, updatedAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   );
@@ -88,4 +91,17 @@ export function getUserRecords() {
 export function saveUserRecord(username, passwordHash) {
   db.prepare(`INSERT INTO users(username,passwordHash,updatedAt) VALUES(?,?,CURRENT_TIMESTAMP)
     ON CONFLICT(username) DO UPDATE SET passwordHash=excluded.passwordHash,updatedAt=CURRENT_TIMESTAMP`).run(username,passwordHash);
+}
+
+export function getTotpRecord(username) {
+  const row = db.prepare('SELECT username, secretCiphertext, enabled, lastStep FROM totp WHERE username=?').get(username);
+  return row ? { ...row, enabled: Boolean(row.enabled) } : null;
+}
+export function saveTotpRecord(username, secretCiphertext, enabled = false, lastStep = 0) {
+  db.prepare(`INSERT INTO totp(username,secretCiphertext,enabled,lastStep) VALUES(?,?,?,?)
+    ON CONFLICT(username) DO UPDATE SET secretCiphertext=excluded.secretCiphertext,enabled=excluded.enabled,lastStep=excluded.lastStep`)
+    .run(username, secretCiphertext, enabled ? 1 : 0, lastStep);
+}
+export function removeTotpRecord(username) {
+  return db.prepare('DELETE FROM totp WHERE username=?').run(username).changes > 0;
 }

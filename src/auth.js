@@ -1,7 +1,9 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { DATA_DIR, getUserRecord, getUserRecords, saveUserRecord } from './config.js';
+import { DATA_DIR, getUserRecord, getUserRecords, saveUserRecord, getTotpRecord, saveTotpRecord, removeTotpRecord } from './config.js';
+import { encryptSecret, decryptSecret } from './secrets.js';
+import { newTotpSecret, totpUri, verifyTotp } from './totp.js';
 
 const LEGACY_USERS_FILE = path.join(DATA_DIR, 'users.json');
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
@@ -88,7 +90,8 @@ export async function registerAuth(app) {
   });
   app.get('/api/session', async req => {
     const session = sessionFor(req);
-    return { user: session ? session.user : null };
+    const factor = session ? getTotpRecord(session.user) : null;
+    return { user: session ? session.user : null, totp: Boolean(factor?.enabled) };
   });
   app.post('/api/login', async (req, reply) => {
     const { username, password } = req.body || {};
@@ -102,6 +105,28 @@ export async function registerAuth(app) {
     reply.header('Set-Cookie', cookieHeader(token, SESSION_TTL_MS / 1000, req.protocol === 'https'));
     return { user: name };
   });
+  app.post('/api/2fa/setup', async (req) => {
+    const secret = newTotpSecret();
+    saveTotpRecord(req.user, encryptSecret(secret), false, -1);
+    return { secret, uri: totpUri(secret, req.user) };
+  });
+  app.post('/api/2fa/enable', async (req, reply) => {
+    const factor = getTotpRecord(req.user);
+    if (!factor) return reply.code(400).send({ error: 'Start two-factor setup first.' });
+    const step = verifyTotp(decryptSecret(factor.secretCiphertext), req.body?.code, factor.lastStep);
+    if (step === null) return reply.code(400).send({ error: 'Invalid or expired authenticator code.' });
+    saveTotpRecord(req.user, factor.secretCiphertext, true, step);
+    return { ok: true };
+  });
+  app.post('/api/2fa/disable', async (req, reply) => {
+    const factor = getTotpRecord(req.user);
+    if (!factor?.enabled) return reply.code(400).send({ error: 'Two-factor authentication is not enabled.' });
+    const step = verifyTotp(decryptSecret(factor.secretCiphertext), req.body?.code, factor.lastStep);
+    if (step === null) return reply.code(400).send({ error: 'Invalid or expired authenticator code.' });
+    removeTotpRecord(req.user);
+    return { ok: true };
+  });
+
   app.post('/api/logout', async (req, reply) => {
     const session = sessionFor(req);
     if (session) sessions.delete(session.token);

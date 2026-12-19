@@ -19,7 +19,7 @@ function showLogin(message) {
   const pass = el('input', { class: 'field', id: 'p', name: 'password', type: 'password', autocomplete: 'current-password', required: true });
   const form = el('form', { class: 'login-card', onsubmit: async (e) => {
     e.preventDefault(); err.textContent = '';
-    try { await api('/login', { method:'POST', body:{ username:user.value, password:pass.value } }); await showApp(); }
+    try { const result = await api('/login', { method:'POST', body:{ username:user.value, password:pass.value } }); if(result.needCode){const code=await confirmDialog({title:'Authenticator code',body:result.error||'Enter the current six-digit code from your authenticator app.',confirmLabel:'Verify',input:{label:'6-digit code',placeholder:'000000',maxlength:6}});if(code===null)return;const verified=await api('/login',{method:'POST',body:{username:user.value,password:pass.value,code}});if(verified.needCode)throw new Error(verified.error||'Authenticator code required');} await showApp(); }
     catch (ex) { err.textContent = ex.message; }
   }}, el('div',{class:'brand'},el('span',{class:'brand-mark'}),'Luanti dashboard'),
   el('div',{},el('label',{class:'lbl',for:'u'},'Username'),user),
@@ -36,11 +36,29 @@ async function showApp() {
     el('div',{class:'rail-foot'},el('span',{class:'who'},user),
       el('button',{class:'linklike',type:'button',onclick:()=>{location.hash='#/setup';}},'Add server'),
       el('button',{class:'linklike',type:'button',onclick:changePassword},'Change password'),
+      el('button',{class:'linklike',type:'button',onclick:toggleTwoFactor},'Two-factor authentication'),
       el('button',{class:'linklike',type:'button',onclick:signOut},'Sign out')));
   const main = el('main',{class:'main'}); app.append(el('div',{class:'shell'},rail,main)); S.ui={railList,main};
   await refreshServers(); window.addEventListener('hashchange',route); route(); startPolling();
 }
 async function signOut(){await api('/logout',{method:'POST'}).catch(()=>{});showLogin();}
+async function toggleTwoFactor(){
+  const session=await api('/session');
+  if(session.totp){
+    const code=await confirmDialog({title:'Disable two-factor authentication?',body:'Enter a current authenticator code to confirm.',confirmLabel:'Disable 2FA',danger:true,input:{label:'6-digit code',placeholder:'000000',maxlength:6}});
+    if(code===null)return;
+    try{await api('/2fa/disable',{method:'POST',body:{code}});toast('Two-factor authentication disabled');}
+    catch(error){toast(error.message,'bad');}
+    return;
+  }
+  try{
+    const setup=await api('/2fa/setup',{method:'POST'});
+    const code=await confirmDialog({title:'Set up two-factor authentication',body:`Add this secret to an authenticator app, then enter its current code. Secret: ${setup.secret}  Setup URI: ${setup.uri}`,confirmLabel:'Verify and enable',input:{label:'6-digit code',placeholder:'000000',maxlength:6}});
+    if(code===null)return;
+    await api('/2fa/enable',{method:'POST',body:{code}});
+    toast('Two-factor authentication enabled');
+  }catch(error){toast(error.message,'bad');}
+}
 async function changePassword(){
   const current=await confirmDialog({title:'Change password',confirmLabel:'Continue',input:{label:'Current password',placeholder:'Current password',maxlength:200}});
   if(current===null)return;
