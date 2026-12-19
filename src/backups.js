@@ -96,7 +96,7 @@ export async function listBackups(id) {
 }
 
 export async function backupPath(id, name) {
-  if (!isSafeId(id) || typeof name !== 'string' || !/^[a-z0-9-]+-[0-9T-]+-[a-f0-9]{8}\.tar\.gz$/.test(name)) throw new Error('Invalid backup identifier');
+  if (!isSafeId(id) || typeof name !== 'string' || !/^[a-z0-9-]+-[0-9TZ-]+-[a-f0-9]{8}\.tar\.gz$/.test(name)) throw new Error('Invalid backup identifier');
   const dir = await fs.realpath(backupDir(id));
   const file = path.resolve(dir, name);
   if (path.dirname(file) !== dir) throw new Error('Invalid backup path');
