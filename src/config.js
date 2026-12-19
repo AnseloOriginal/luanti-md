@@ -16,6 +16,7 @@ const db = new DatabaseSync(path.join(DATA_DIR, 'dashboard.sqlite'));
 db.exec(`
   PRAGMA journal_mode = WAL;
   PRAGMA foreign_keys = ON;
+  CREATE TABLE IF NOT EXISTS app_settings (settingKey TEXT PRIMARY KEY, settingValue TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS totp (
     username TEXT PRIMARY KEY, secretCiphertext TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 0, lastStep INTEGER NOT NULL DEFAULT 0
   );
@@ -104,4 +105,15 @@ export function saveTotpRecord(username, secretCiphertext, enabled = false, last
 }
 export function removeTotpRecord(username) {
   return db.prepare('DELETE FROM totp WHERE username=?').run(username).changes > 0;
+}
+
+export function getSetting(key) {
+  return db.prepare('SELECT settingValue FROM app_settings WHERE settingKey=?').get(key)?.settingValue ?? null;
+}
+export function setSetting(key, value) {
+  db.prepare(`INSERT INTO app_settings(settingKey,settingValue) VALUES(?,?)
+    ON CONFLICT(settingKey) DO UPDATE SET settingValue=excluded.settingValue`).run(key, String(value));
+}
+export function deleteSetting(key) {
+  return db.prepare('DELETE FROM app_settings WHERE settingKey=?').run(key).changes > 0;
 }
