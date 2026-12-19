@@ -10,12 +10,12 @@ export default {
     const list = el('div', { class: 'file-list' });
     const editor = el('textarea', { class: 'editor', spellcheck: 'false', rows: 18, hidden: true });
     const save = el('button', { class: 'btn primary', type: 'button', hidden: true, onclick: saveFile }, 'Save file');
-    const upload = el('input', { type: 'file', multiple: true, webkitdirectory: true, hidden: true, onchange: uploadFiles });
+    const upload = el('input', { type: 'file', multiple: true, hidden: true, onchange: uploadFiles });\n    const folderUpload = el('input', { type: 'file', multiple: true, webkitdirectory: true, hidden: true, onchange: uploadFiles });
     const areaSelect = el('select',{class:'field',onchange:()=>{area=areaSelect.value;current='';load();}},el('option',{value:'world'},'World files'),...(ctx.server.modsDir?[el('option',{value:'mods'},'Server mods')]:[]));
-    const uploadBtn = el('button', { class: 'btn', type: 'button', onclick: () => upload.click() }, 'Upload files or folder');
+    const uploadBtn = el('button', { class: 'btn', type: 'button', onclick: () => upload.click() }, 'Upload files');\n    const folderUploadBtn = el('button', { class: 'btn', type: 'button', onclick: () => folderUpload.click() }, 'Upload folder');
     const folderBtn = el('button', { class: 'btn', type: 'button', onclick: newFolder }, 'New folder');
     const back = el('button', { class: 'btn', type: 'button', onclick: () => { current = current.split('/').slice(0,-1).join('/'); load(); } }, 'Up one level');
-    add(root, el('div', { class: 'log-bar' }, areaSelect, back, folderBtn, uploadBtn, upload, save), crumb, list, editor);
+    add(root, el('div', { class: 'log-bar' }, areaSelect, back, folderBtn, uploadBtn, folderUploadBtn, upload, folderUpload, save), crumb, list, editor);
 
     async function load() {
       opened = null; editor.hidden = true; save.hidden = true; clear(list);
@@ -51,7 +51,7 @@ export default {
       catch(e) { toast(e.message,'bad'); }
     }
     async function remove(name) {
-      const ok = await confirmDialog({ title:'Delete this item?', body:`This permanently deletes ${name} from the world directory.`, confirmLabel:'Delete', danger:true });
+      const ok = await confirmDialog({ title:'Delete this item?', body:`This permanently deletes ${name} from the selected directory.`, confirmLabel:'Delete', danger:true });
       if (ok === null) return;
       try { await api(`/servers/${serverId}/files?area=${area}&path=${encodeURIComponent([current,name].filter(Boolean).join('/'))}`, { method:'DELETE' }); load(); }
       catch(e) { toast(e.message,'bad'); }
