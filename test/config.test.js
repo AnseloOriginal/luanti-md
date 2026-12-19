@@ -24,6 +24,7 @@ test('server records are stored in SQLite and can be updated/removed', () => {
 test('server validation rejects unsafe ids and relative world paths', () => {
   assert.throws(() => config.saveServer({ id:'../oops', worldDir:'/srv/world' }), /ID/);
   assert.throws(() => config.saveServer({ id:'ok', worldDir:'relative/world' }), /absolute path/);
+  assert.throws(() => config.saveServer({ id:'root', worldDir:'/' }), /filesystem root/);
 });
 
 test('administrator credentials are stored in SQLite and password policy is enforced', async () => {

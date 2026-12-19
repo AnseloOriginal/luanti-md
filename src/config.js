@@ -41,6 +41,9 @@ function normalize(raw) {
     if (raw[key] && (!path.isAbsolute(raw[key]) || raw[key].includes('\0'))) throw new Error(`${key} must be an absolute path`);
   }
   if (!raw.worldDir) throw new Error('World directory is required');
+  const worldRoot = path.parse(path.resolve(raw.worldDir)).root;
+  if (path.resolve(raw.worldDir) === worldRoot || path.dirname(path.resolve(raw.worldDir)) === worldRoot) throw new Error('Choose a world directory below a dedicated parent folder, not the filesystem root.');
+  if (raw.modsDir && path.resolve(raw.modsDir) === path.parse(path.resolve(raw.modsDir)).root) throw new Error('The mods directory cannot be the filesystem root.');
   if (raw.unit && !/^[A-Za-z0-9@:._-]+$/.test(raw.unit)) throw new Error('Invalid systemd unit name');
   return {
     id: raw.id, name: String(raw.name || raw.id).slice(0, 80), unit: raw.unit || null,

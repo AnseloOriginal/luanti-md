@@ -89,7 +89,7 @@ export default async function fileRoutes(app) {
       const root = selectedRoot(req.fileServer, req.query.area);
       const target = await safeTarget(root, relative);
       if (req.query.area === 'library') {
-        const registered = getServers().some(server => inside(target, path.resolve(server.worldDir)) || path.resolve(server.worldDir) === target);
+        const registered = getServers().some(server => inside(target, path.resolve(server.worldDir)) || inside(path.resolve(server.worldDir), target));
         if (registered) return reply.code(409).send({ error: 'This folder contains a registered server world and cannot be deleted from the library.' });
       }
       const st = await fs.lstat(target);
