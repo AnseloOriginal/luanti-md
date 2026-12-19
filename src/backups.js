@@ -128,10 +128,12 @@ export async function restoreBackup(server, name) {
     const base = path.basename(world);
     await fs.access(parent);
     // Only accept archives generated for this exact world's top-level folder.
+    const verboseListing = await runTar(['--list', '--verbose', '--gzip', '--file', archive]);
+    const entries = verboseListing.stdout.split('\n').filter(Boolean);
+    if (!entries.length || entries.length > 2_000_000) throw new Error('Backup archive has an invalid file list');
+    if (entries.some(line => !['-', 'd'].includes(line[0]))) throw new Error('Backup archive contains a link or special filesystem entry and cannot be restored.');
     const listing = await runTar(['--list', '--gzip', '--file', archive]);
-    const members = listing.stdout.split('\n').filter(Boolean);
-    if (!members.length || members.length > 2_000_000) throw new Error('Backup archive has an invalid file list');
-    for (const member of members) {
+    for (const member of listing.stdout.split('\n').filter(Boolean)) {
       const normalized = member.replace(/\\/g, '/').replace(/\/$/, '');
       if (normalized.startsWith('/') || normalized.split('/').some(part => part === '..') || (normalized && normalized.split('/')[0] !== base)) {
         throw new Error('Backup archive contains an unsafe path or belongs to a different world');
