@@ -51,5 +51,5 @@ test('encrypted secrets round-trip and reject tampering', async () => {
   const encrypted = encryptSecret('sensitive-test-value');
   assert.notEqual(encrypted, 'sensitive-test-value');
   assert.equal(decryptSecret(encrypted), 'sensitive-test-value');
-  assert.throws(() => decryptSecret(encrypted.slice(0, -2) + '00'));
+  assert.throws(() => decryptSecret((encrypted[3] === '0' ? encrypted.slice(0, 3) + '1' : encrypted.slice(0, 3) + '0') + encrypted.slice(4)));
 });

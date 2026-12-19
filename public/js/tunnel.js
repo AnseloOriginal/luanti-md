@@ -30,7 +30,7 @@ export default {
         install,
         setup),
       remove,
-      el('p', { class: 'sub' }, 'Create a Cloudflare API token with Account → Cloudflare Tunnel → Edit and Zone → DNS → Edit. Your token is encrypted before it is stored and is never shown again. Two-factor authentication must be enabled first.'));
+      el('p', { class: 'sub' }, 'Create a Cloudflare API token with Account → Cloudflare Tunnel → Edit, Zone → Zone → Read, and Zone → DNS → Edit. Your token is encrypted before it is stored and is never shown again. Two-factor authentication must be enabled first.'));
 
     async function refresh() {
       try {
