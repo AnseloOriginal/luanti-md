@@ -4,6 +4,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { DATA_DIR, getSetting, setSetting, deleteSetting, getTotpRecord, saveTotpRecord, settings } from './config.js';
 import { encryptSecret, decryptSecret } from './secrets.js';
+import { verifyTotp } from './totp.js';
 
 const API = 'https://api.cloudflare.com/client/v4';
 const BINARY_DIR = path.join(DATA_DIR, 'bin');
@@ -14,8 +15,12 @@ let restartTimer = null;
 let stopping = false;
 let restartDelay = 1500;
 
-function requireTwoFactor(username) {
-  if (!getTotpRecord(username)?.enabled) throw new Error('Enable two-factor authentication in the account menu before configuring public access.');
+function requireTwoFactor(username, code) {
+  const factor = getTotpRecord(username);
+  if (!factor?.enabled) throw new Error('Enable two-factor authentication in the account menu before configuring public access.');
+  const step = verifyTotp(decryptSecret(factor.secretCiphertext), code, factor.lastStep);
+  if (step === null) throw new Error('Enter a fresh, valid authenticator code to confirm this sensitive action.');
+  saveTotpRecord(username, factor.secretCiphertext, true, step);
 }
 function validHostname(value) {
   const host = String(value || '').trim().toLowerCase();
@@ -40,8 +45,8 @@ function json(body) { return { method: 'POST', body: JSON.stringify(body) }; }
 function setting(key) { return getSetting('tunnel.' + key); }
 function save(key, value) { setSetting('tunnel.' + key, value); }
 
-export async function discoverCloudflare(username, apiToken) {
-  requireTwoFactor(username);
+export async function discoverCloudflare(username, apiToken, code) {
+  requireTwoFactor(username, code);
   const token = String(apiToken || '').trim();
   if (token.length < 20) throw new Error('Enter a Cloudflare API token first.');
   const [accounts, zones] = await Promise.all([
@@ -55,7 +60,7 @@ export async function discoverCloudflare(username, apiToken) {
 }
 
 export async function provisionTunnel(username, input) {
-  requireTwoFactor(username);
+  requireTwoFactor(username, input.code);
   const apiToken = String(input.apiToken || '').trim();
   const accountId = String(input.accountId || '').trim();
   const zoneId = String(input.zoneId || '').trim();
@@ -107,8 +112,8 @@ export async function provisionTunnel(username, input) {
   return { id: created.id, hostname, running, message: running ? 'Tunnel configured and connector started.' : 'Tunnel and DNS configured. Install cloudflared from this page to connect the server.' };
 }
 
-export async function installCloudflared(username) {
-  requireTwoFactor(username);
+export async function installCloudflared(username, code) {
+  requireTwoFactor(username, code);
   if (process.platform !== 'linux') throw new Error('The automatic cloudflared installer currently supports Linux servers only.');
   const arch = process.arch === 'x64' ? 'amd64' : process.arch === 'arm64' ? 'arm64' : null;
   if (!arch) throw new Error(`Unsupported server architecture: ${process.arch}`);
@@ -187,8 +192,8 @@ export async function tunnelStatus() {
   };
 }
 
-export async function removeTunnel(username) {
-  requireTwoFactor(username);
+export async function removeTunnel(username, code) {
+  requireTwoFactor(username, code);
   const id = setting('id');
   if (!id) return { ok: true };
   const apiToken = decryptSecret(setting('apiToken'));

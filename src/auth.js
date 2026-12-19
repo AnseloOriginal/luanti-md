@@ -124,6 +124,8 @@ export async function registerAuth(app) {
     return { user: name };
   });
   app.post('/api/2fa/setup', async (req, reply) => {
+    const account = getUserRecord(req.user);
+    if (!account || !verifyPassword(String(req.body?.currentPassword || ''), account.passwordHash)) return reply.code(400).send({ error: 'Confirm your current password before changing two-factor authentication.' });
     if (getTotpRecord(req.user)?.enabled) return reply.code(409).send({ error: 'Two-factor authentication is already enabled. Disable it first before replacing the authenticator.' });
     const secret = newTotpSecret();
     saveTotpRecord(req.user, encryptSecret(secret), false, -1);
@@ -139,6 +141,8 @@ export async function registerAuth(app) {
   });
   app.post('/api/2fa/disable', async (req, reply) => {
     if (getSetting('tunnel.id')) return reply.code(409).send({ error: 'Two-factor authentication cannot be disabled while the public tunnel is configured. Remove the tunnel first.' });
+    const account = getUserRecord(req.user);
+    if (!account || !verifyPassword(String(req.body?.currentPassword || ''), account.passwordHash)) return reply.code(400).send({ error: 'Confirm your current password before disabling two-factor authentication.' });
     const factor = getTotpRecord(req.user);
     if (!factor?.enabled) return reply.code(400).send({ error: 'Two-factor authentication is not enabled.' });
     const step = verifyTotp(decryptSecret(factor.secretCiphertext), req.body?.code, factor.lastStep);
