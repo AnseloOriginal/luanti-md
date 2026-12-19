@@ -15,7 +15,7 @@ A lightweight web dashboard for managing Luanti servers on Linux. It runs on the
 
 ## Requirements
 
-- Node.js 22.13 or newer
+- Node.js 26 LTS or newer
 - Luanti server managed by systemd for start / stop / restart
 - Dashboard service account must have only the filesystem permissions it needs
 
@@ -40,7 +40,7 @@ Legacy `data/servers.json` is imported automatically if the SQLite registry is e
 
 The Files tab is restricted to the registered server's world directory, its sibling world-library directory (for uploading new world folders), and, when configured, its server mods directory. It rejects path traversal and symbolic links. It supports browsing, text editing, folder creation, file deletion, individual uploads up to 20 MB, and directory uploads (useful for complete mod folders and importing a world folder into the world library). It is not a general-purpose Ubuntu filesystem browser. ZIP extraction, world import/restore and ContentDB mod discovery are not yet enabled.
 
-The dashboard account needs read/write access to the world directory for the operations you enable. Do not run the dashboard as root.
+The dashboard account needs read/write access to the world directory, its sibling world-library directory, and the configured mods directory for the operations you enable. Do not run the dashboard as root.
 
 ## Access
 
