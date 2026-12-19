@@ -33,7 +33,7 @@ test('application boots, serves the UI, authenticates and protects management ro
   const denied = await app.inject({
     method:'POST', url:'/api/servers',
     headers:{ cookie, 'x-requested-with':'ldm' },
-    payload:{ id:'survival', worldDir },
+    payload:{ id:'survival', worldDir:'relative/world' },
   });
   assert.equal(denied.statusCode, 400);
   assert.match(denied.json().error, /filesystem root|absolute path|world/i);
