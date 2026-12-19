@@ -1,4 +1,6 @@
 name: CI
+permissions:
+  contents: write
 on:
   push:
     branches: [main, feature/dashboard-first-management]
@@ -8,11 +10,23 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
         with:
           node-version: '26'
           cache: npm
+      - name: Refresh lockfile for declared dependencies
+        run: npm install --package-lock-only --ignore-scripts --no-audit
+      - name: Commit refreshed lockfile
+        if: github.event_name == 'push'
+        run: |
+          if ! git diff --quiet -- package-lock.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package-lock.json
+            git commit -m "chore: refresh npm lockfile [skip ci]"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
       - run: npm ci
       - name: Syntax-check application JavaScript
         run: find src public/js test -name '*.js' -print0 | xargs -0 -n1 node --check
