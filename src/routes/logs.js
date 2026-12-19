@@ -6,7 +6,7 @@ export default async function logsRoutes(app) {
   app.addHook('preHandler', async (req, reply) => {
     req.lserver = getServer(req.params.id);
     if (!req.lserver) return reply.code(404).send({ error: 'Unknown server' });
-    if (!req.lserver.logFile) return reply.code(404).send({ error: 'No log file configured for this server. Set "logFile" in servers.json.' });
+    if (!req.lserver.logFile) return reply.code(404).send({ error: 'No log file configured for this server. Set the log file in the server settings.' });
   });
 
   app.get('/api/servers/:id/logs', async (req) => {

@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { getServer, getServers } from '../config.js';
 import { audit } from '../audit.js';
 import { serverSummary } from '../luanti.js';
@@ -17,12 +18,12 @@ export default async function serversRoutes(app) {
     try {
       servers = getServers();
     } catch (e) {
-      return reply.code(500).send({ error: `servers.json: ${e.message}` });
+      return reply.code(500).send({ error: `server registry: ${e.message}` });
     }
     const out = await Promise.all(
       servers.map(async (s) => {
         const service = await serviceStatus(s);
-        return { id: s.id, name: s.name, state: service.state };
+        return { id: s.id, name: s.name, state: service.state, modsDir: s.modsDir, worldLibraryDir: path.dirname(s.worldDir) };
       }),
     );
     return { servers: out };

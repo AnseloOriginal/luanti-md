@@ -55,7 +55,7 @@ export default async function configRoutes(app) {
   app.addHook('preHandler', async (req, reply) => {
     req.lserver = getServer(req.params.id);
     if (!req.lserver) return reply.code(404).send({ error: 'Unknown server' });
-    if (!req.lserver.configFile) return reply.code(404).send({ error: 'No config file configured for this server. Set "configFile" in servers.json.' });
+    if (!req.lserver.configFile) return reply.code(404).send({ error: 'No config file configured for this server. Set the configuration file in the server settings.' });
   });
 
   app.get('/api/servers/:id/config', async (req, reply) => {

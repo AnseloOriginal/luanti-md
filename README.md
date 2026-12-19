@@ -1,19 +1,23 @@
 # luanti-md
 
-A web dashboard for managing one or more Luanti servers on Ubuntu. It runs on the same machine as the servers, binds to `127.0.0.1`, and you reach it through an SSH tunnel.
+A lightweight web dashboard for managing Luanti servers on Linux. It runs on the server, listens on localhost by default, and can later be exposed through a Cloudflare Tunnel or accessed through SSH forwarding.
 
-## Features
+## Current capabilities
 
-- Server status, uptime, port, version, lag, and start / stop / restart through systemd
-- Live log viewer with text and level filters
-- Online players, kick, ban and unban, chat broadcast, and the list of all registered players
-- Settings editor for the server config file, with an automatic backup on every save and protection against overwriting changes made elsewhere
-- Several servers in one dashboard, sign-in with hashed passwords, an audit log of every action
+- Server status and systemd start / stop / restart
+- Live logs, player management, broadcasts and registered-player list
+- Luanti configuration editor with backup and concurrent-edit protection
+- Cloudflare Tunnel setup, DNS routing, verified cloudflared installation and connector supervision (requires TOTP)
+- Dashboard-first server registration and editing with discovery of common world, config and systemd locations
+- SQLite-backed server registry and administrator credentials; existing `servers.json` and `users.json` are migrated automatically on first launch
+- Manual and scheduled compressed world backups, history, download, retention and safe restore (requires the Luanti service to be stopped for restore; a safety backup is made first)\n- World and server-mod file manager: browse, upload files or complete folders (20 MB per file), edit text files (2 MB), create folders and delete files
+- Hashed administrator passwords and encrypted TOTP secrets stored in SQLite, rate limiting, CSRF header checks, HttpOnly sessions and audit log
 
 ## Requirements
 
-- Node.js 22.13 or newer (Ubuntu's packaged Node is older; use NodeSource or nvm)
-- Luanti servers run as systemd services (other launchers are on the roadmap)
+- Node.js 26 LTS or newer
+- Luanti server managed by systemd for start / stop / restart
+- Dashboard service account must have only the filesystem permissions it needs
 
 ## Install
 
@@ -21,60 +25,37 @@ A web dashboard for managing one or more Luanti servers on Ubuntu. It runs on th
 git clone https://github.com/AnseloOriginal/luanti-md.git /opt/luanti-md
 cd /opt/luanti-md
 npm ci --omit=dev
-cp servers.example.json data/servers.json   # then edit it
 npm start
 ```
 
-On the first start the dashboard creates the user `admin` and prints a random password in the log. Reset or add users with `npm run user -- <name> [password]`.
+On first launch, a random admin password is printed once in the application log. Change it after signing in. The dashboard starts on `127.0.0.1:8080`.
 
-Open it from your computer through a tunnel:
+## First setup
+
+Sign in, select **Discover installation**, and choose a detected world. If discovery cannot find it, enter the absolute world directory manually. A valid Luanti world contains `world.mt`. The server registry is stored in `data/dashboard.sqlite`; you do not need to edit JSON configuration files.
+
+Legacy `data/servers.json` is imported automatically if the SQLite registry is empty, then renamed to `servers.json.migrated`. Existing `users.json` credentials are also migrated and the old file is renamed to `users.json.migrated`. Keep backups until you confirm the migration.
+
+## File manager
+
+The Files tab is restricted to the registered server's world directory, its sibling world-library directory (for uploading new world folders), and, when configured, its server mods directory. It rejects path traversal and symbolic links. It supports browsing, text editing, folder creation, file deletion, individual uploads up to 20 MB, and directory uploads (useful for complete mod folders and importing a world folder into the world library). It is not a general-purpose Ubuntu filesystem browser. ZIP world import is available from the World library view. ZIP uploads are limited to 20 MB, 1,000 entries and 256 MB uncompressed; symbolic links, traversal paths and existing destination folders are rejected. Imported worlds are not automatically registered or started.
+
+The dashboard account needs read/write access to the world directory, its sibling world-library directory, and the configured mods directory for the operations you enable. Do not run the dashboard as root.
+
+## Access
+
+For local administration:
 
 ```bash
-ssh -L 8080:localhost:8080 you@your-server
-# then browse to http://localhost:8080
+ssh -L 8080:127.0.0.1:8080 you@your-server
 ```
 
-To run it permanently, copy `deploy/luanti-dashboard.service` to `/etc/systemd/system/`, adjust the paths and user, then `systemctl enable --now luanti-dashboard`.
+Then open `http://localhost:8080`. Enable two-factor authentication from the dashboard account menu before creating a public tunnel. The tunnel setup creates a remote Cloudflare Tunnel, configures the dashboard hostname and DNS CNAME, downloads a verified cloudflared binary, and supervises its connector alongside the dashboard process. The app creates `data/encryption.key` automatically; back it up securely alongside `data/dashboard.sqlite` because it protects authenticator and Cloudflare credentials. Keep the dashboard bound to localhost.
 
-## Configure servers
+## Deployment
 
-`data/servers.json` is re-read automatically when it changes.
+See `deploy/luanti-dashboard.service`. The service account should have least-privilege access to its data directory, selected worlds/configs/logs, and only the required systemd units.
 
-| Field | Meaning |
-| --- | --- |
-| `id` | Short name used in URLs: lowercase letters, digits, dashes |
-| `name` | Display name |
-| `unit` | systemd unit that runs the server. Leave out if not managed by systemd |
-| `systemd` | `system` (default) or `user` |
-| `sudo` | `true` if the dashboard user needs sudo to control the unit, see `deploy/sudoers.example` |
-| `worldDir` | World folder (contains `world.mt`) |
-| `configFile` | The `minetest.conf` / `luanti.conf` this server uses |
-| `logFile` | Log file, usually `debug.txt` |
+## Not yet implemented
 
-Start the server with `--logfile` pointing at `logFile` so the log viewer has something to read (see `deploy/luanti-server.service.example`).
-
-## Live player data: the bridge mod
-
-Luanti has no remote-control interface, so a small mod reports who is online and carries out kick, ban and chat commands.
-
-1. Copy `mod/dashboard_bridge` into the world: `<worldDir>/worldmods/dashboard_bridge`
-2. Restart the server
-
-The mod writes `dashboard_status.json` every 5 seconds and reads `dashboard_commands.txt` every 2 seconds, both inside the world folder. It opens no network port and needs no insecure environment. Tested on Luanti 5.6.
-
-Notes: Luanti bans by IP address, so a player must be online to be banned. The all-players list reads `auth.sqlite` or `auth.txt` and never reads password data.
-
-## Security
-
-- Listens on `127.0.0.1` only. If you expose it, put HTTPS in front (Caddy or nginx), set `TRUST_PROXY=1`, and keep it behind sign-in.
-- Passwords are stored as scrypt hashes in `data/users.json` (mode 600). Sessions use HttpOnly, SameSite=Strict cookies, state-changing requests need a custom header, and login attempts are rate limited.
-- The dashboard user needs write access to each config file and to the world folder, nothing more. Do not run it as root.
-- `data/` holds users, the audit log and config backups. It is excluded from git.
-
-## Environment
-
-`HOST` (default 127.0.0.1), `PORT` (8080), `DASHBOARD_DATA` (./data), `TRUST_PROXY` (1 behind a reverse proxy), `DASHBOARD_ADMIN_PASSWORD` (first-run password), `LOG_LEVEL`.
-
-## Roadmap
-
-Scheduled backups and restore, mod and ContentDB management, disk / CPU / RAM stats, self-update from GitHub releases, restart countdowns with in-game warnings, tmux and Docker control backends, and a remote agent for servers on other machines.
+Mod catalog/ContentDB management, resource monitoring and dashboard self-update/rollback. Scheduled backups and world restore are implemented; online backups are best-effort snapshots and may not be transactionally consistent while Luanti is writing to its database. These require separate tested stages; they are not implied by the current setup wizard.

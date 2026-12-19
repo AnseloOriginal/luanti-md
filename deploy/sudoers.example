@@ -1,6 +1,6 @@
 # Save as /etc/sudoers.d/luanti-dashboard (edit with: sudo visudo -f /etc/sudoers.d/luanti-dashboard)
 # Lets the "luanti" user control only these units, without a password.
-# Set "sudo": true on the server in data/servers.json.
+# Enable "Use sudo for system service control" for that server in the dashboard.
 luanti ALL=(root) NOPASSWD: /usr/bin/systemctl start luanti-survival.service, \
                             /usr/bin/systemctl stop luanti-survival.service, \
                             /usr/bin/systemctl restart luanti-survival.service

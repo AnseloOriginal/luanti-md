@@ -159,3 +159,27 @@ button.slot:hover { background: #3a6bcb; }
 .editor:focus-visible { border-color: var(--lapis); outline-offset: 0; }
 .editor:disabled { opacity: 0.6; }
 .notice ul { margin: 6px 0 0; padding-left: 20px; }
+
+/* ---------- setup and world file manager ---------- */
+.setup-card { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; max-width:760px; margin-top:20px; padding:20px; background:var(--paper); border:2px solid var(--ink); }
+.setup-field { display:grid; gap:5px; font-weight:600; }
+.setup-field .field { min-width:0; }
+.setup-card > .btn, .setup-card > .error { grid-column:1/-1; justify-self:start; }
+.file-list { display:grid; gap:6px; max-width:900px; margin:14px 0; }
+.file-row { display:grid; grid-template-columns:minmax(0,1fr) 100px auto; gap:12px; align-items:center; padding:9px 12px; background:var(--paper); border:1px solid var(--line); }
+.file-row .linklike { color:var(--lapis); overflow-wrap:anywhere; }
+@media(max-width:650px) {
+  .setup-card { grid-template-columns:1fr; padding:14px; }
+  .file-row { grid-template-columns:minmax(0,1fr) auto; }
+  .file-row .sub { display:none; }
+}
+
+/* ---------- backups ---------- */
+.backup-schedule { margin-top:20px; }
+.backup-schedule h2 { grid-column:1/-1; }
+.backup-list { display:grid; gap:8px; max-width:1000px; margin-top:12px; }
+.backup-row { display:flex; justify-content:space-between; align-items:center; gap:14px; padding:12px 14px; background:var(--paper); border:1px solid var(--line); }
+.backup-row .sub { margin:4px 0 0; overflow-wrap:anywhere; }
+.backup-actions { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+.backup-actions a { text-decoration:none; }
+@media(max-width:650px) { .backup-row { align-items:flex-start; flex-direction:column; } }
