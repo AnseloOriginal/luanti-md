@@ -33,6 +33,7 @@ async function showApp() {
   const rail = el('aside',{class:'rail'},el('div',{class:'brand'},el('span',{class:'brand-mark'}),'Luanti dashboard'),
     el('nav',{'aria-label':'Servers'},railList),
     el('div',{class:'rail-foot'},el('span',{class:'who'},user),
+      el('button',{class:'linklike',type:'button',onclick:()=>{location.hash='#/setup';}},'Add server'),
       el('button',{class:'linklike',type:'button',onclick:changePassword},'Change password'),
       el('button',{class:'linklike',type:'button',onclick:signOut},'Sign out')));
   const main = el('main',{class:'main'}); app.append(el('div',{class:'shell'},rail,main)); S.ui={railList,main};
@@ -47,7 +48,9 @@ async function changePassword(){
   try{await api('/password',{method:'POST',body:{current,next}});toast('Password changed');}catch(e){toast(e.message,'bad');}
 }
 function route(){
-  const [,id,tab]=location.hash.split('/'); const target=S.servers.find(s=>s.id===id)||S.servers[0]||null;
+  const [,id,tab]=location.hash.split('/');
+  if(id==='setup'){S.serverId=null;renderEmpty();return;}
+  const target=S.servers.find(s=>s.id===id)||S.servers[0]||null;
   if(!target){S.serverId=null;renderEmpty();return;}
   const tabId=TABS.some(t=>t.id===tab)?tab:'overview';
   if(!id||target.id!==id||tab!==tabId)history.replaceState(null,'',`#/${target.id}/${tabId}`);
@@ -72,7 +75,7 @@ function renderEmpty(){
   const form=el('form',{class:'setup-card',onsubmit:async e=>{
     e.preventDefault();note.textContent='Saving server…';
     try{await api('/servers',{method:'POST',body:{id:id.value.trim(),name:name.value.trim()||id.value.trim(),worldDir:world.value.trim(),unit:unit.value.trim()||null,systemd:systemd.value,configFile:configPath.value.trim()||null,logFile:log.value.trim()||null}});
-      toast('Server added');await refreshServers();route();
+      toast('Server added');await refreshServers();location.hash=\`#/${id.value.trim()}/overview\`;
     }catch(err){note.textContent=err.message;}
   }},field('Server ID',id),field('Display name',name),field('World directory',world),field('systemd unit',unit),field('Service type',systemd),field('Configuration file',configPath),field('Log file',log),el('button',{class:'btn primary',type:'submit'},'Add server'),note);
   const discover=el('button',{class:'btn',type:'button',onclick:async()=>{
