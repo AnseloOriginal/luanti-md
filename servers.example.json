@@ -1,0 +1,14 @@
+{
+  "servers": [
+    {
+      "id": "survival",
+      "name": "Survival",
+      "unit": "luanti-survival.service",
+      "systemd": "system",
+      "sudo": true,
+      "worldDir": "/home/luanti/.minetest/worlds/survival",
+      "configFile": "/home/luanti/.minetest/survival.conf",
+      "logFile": "/home/luanti/.minetest/debug.txt"
+    }
+  ]
+}

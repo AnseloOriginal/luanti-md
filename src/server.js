@@ -3,6 +3,7 @@ import Fastify from 'fastify';
 import fastifyStatic from '@fastify/static';
 import { ROOT, settings } from './config.js';
 import { ensureAdmin, registerAuth } from './auth.js';
+import serversRoutes from './routes/servers.js';
 
 const app = Fastify({
   logger: { level: process.env.LOG_LEVEL || 'info' },
@@ -23,6 +24,7 @@ app.addHook('onSend', async (req, reply) => {
 await registerAuth(app);
 
 // ROUTES-BEGIN
+await app.register(serversRoutes);
 // ROUTES-END
 
 await app.register(fastifyStatic, { root: path.join(ROOT, 'public') });
