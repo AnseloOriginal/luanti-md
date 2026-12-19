@@ -120,7 +120,7 @@ export async function registerAuth(app) {
     }
     const token = crypto.randomBytes(32).toString('base64url');
     sessions.set(token, { user: name, expires: Date.now() + SESSION_TTL_MS });
-    reply.header('Set-Cookie', cookieHeader(token, SESSION_TTL_MS / 1000, req.protocol === 'https'));
+    reply.header('Set-Cookie', cookieHeader(token, SESSION_TTL_MS / 1000, cookieIsSecure(req)));
     return { user: name };
   });
   app.post('/api/2fa/setup', async (req, reply) => {
@@ -150,7 +150,7 @@ export async function registerAuth(app) {
   app.post('/api/logout', async (req, reply) => {
     const session = sessionFor(req);
     if (session) sessions.delete(session.token);
-    reply.header('Set-Cookie', cookieHeader('', 0, req.protocol === 'https'));
+    reply.header('Set-Cookie', cookieHeader('', 0, cookieIsSecure(req)));
     return { ok: true };
   });
   app.post('/api/password', async (req, reply) => {
