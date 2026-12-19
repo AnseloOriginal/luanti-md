@@ -16,7 +16,7 @@ const db = new DatabaseSync(path.join(DATA_DIR, 'dashboard.sqlite'));
 db.exec(`
   PRAGMA journal_mode = WAL;
   PRAGMA foreign_keys = ON;
-  CREATE TABLE IF NOT EXISTS servers (
+  CREATE TABLE IF NOT EXISTS users (\n    username TEXT PRIMARY KEY, passwordHash TEXT NOT NULL, updatedAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP\n  );\n  CREATE TABLE IF NOT EXISTS servers (
     id TEXT PRIMARY KEY, name TEXT NOT NULL, unit TEXT, systemd TEXT NOT NULL DEFAULT 'system',
     sudo INTEGER NOT NULL DEFAULT 0, worldDir TEXT NOT NULL, configFile TEXT, logFile TEXT,
     createdAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updatedAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -72,3 +72,14 @@ export function saveServer(raw) {
   return s;
 }
 export function removeServer(id) { return db.prepare('DELETE FROM servers WHERE id=?').run(id).changes > 0; }
+
+export function getUserRecord(username) {
+  return db.prepare('SELECT username, passwordHash, updatedAt FROM users WHERE username=?').get(username) || null;
+}
+export function getUserRecords() {
+  return db.prepare('SELECT username, passwordHash, updatedAt FROM users ORDER BY username').all();
+}
+export function saveUserRecord(username, passwordHash) {
+  db.prepare(`INSERT INTO users(username,passwordHash,updatedAt) VALUES(?,?,CURRENT_TIMESTAMP)
+    ON CONFLICT(username) DO UPDATE SET passwordHash=excluded.passwordHash,updatedAt=CURRENT_TIMESTAMP`).run(username,passwordHash);
+}
