@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { DATA_DIR, getSetting, setSetting, deleteSetting, getTotpRecord, settings } from './config.js';
+import { DATA_DIR, getSetting, setSetting, deleteSetting, getTotpRecord, saveTotpRecord, settings } from './config.js';
 import { encryptSecret, decryptSecret } from './secrets.js';
 
 const API = 'https://api.cloudflare.com/client/v4';

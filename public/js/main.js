@@ -53,7 +53,7 @@ async function toggleTwoFactor(){
     return;
   }
   try{
-    const setup=await api('/2fa/setup',{method:'POST'});
+    const password=await confirmDialog({title:'Confirm your password',body:'Required to enable two-factor authentication.',confirmLabel:'Continue',input:{label:'Current password',placeholder:'Current password',maxlength:200}});\n    if(password===null)return;\n    const setup=await api('/2fa/setup',{method:'POST',body:{currentPassword:password}});
     const code=await confirmDialog({title:'Set up two-factor authentication',body:`Add this secret to an authenticator app, then enter its current code. Secret: ${setup.secret}  Setup URI: ${setup.uri}`,confirmLabel:'Verify and enable',input:{label:'6-digit code',placeholder:'000000',maxlength:6}});
     if(code===null)return;
     await api('/2fa/enable',{method:'POST',body:{code}});

@@ -57,7 +57,7 @@ export default {
       } catch (error) { note.textContent = error.message; }
       finally { discover.disabled = false; }
     }
-    async function refresh() {
+    async function askCode(title) { return confirmDialog({ title, body: 'Enter a fresh six-digit authenticator code to confirm this action.', confirmLabel: 'Continue', input: { label: '6-digit code', placeholder: '000000', maxlength: 6 } }); }\n    async function refresh() {
       try {
         const data = await api('/tunnel/status');
         if (!data.configured) {
