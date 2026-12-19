@@ -52,6 +52,28 @@ test('application boots, serves the UI, authenticates and protects management ro
 
   const traversal = await app.inject({ method:'GET', url:'/api/servers/survival/files?area=world&path=..%2F..', headers:{ cookie } });
   assert.ok(traversal.statusCode >= 400 && traversal.statusCode < 500);
+
+  const created = await app.inject({ method:'POST', url:'/api/servers/survival/backups', headers:{ cookie, 'x-requested-with':'ldm' }, payload:{} });
+  assert.equal(created.statusCode, 200, created.body);
+  const backupName = created.json().backup.name;
+  assert.match(backupName, /\\.tar\\.gz$/);
+  fs.writeFileSync(path.join(worldDir, 'important.txt'), 'before restore');
+
+  const backupList = await app.inject({ method:'GET', url:'/api/servers/survival/backups', headers:{ cookie } });
+  assert.equal(backupList.statusCode, 200);
+  assert.equal(backupList.json().backups.length, 1);
+
+  const restored = await app.inject({ method:'POST', url:`/api/servers/survival/backups/${encodeURIComponent(backupName)}/restore`, headers:{ cookie, 'x-requested-with':'ldm' }, payload:{} });
+  assert.equal(restored.statusCode, 200, restored.body);
+  assert.equal(fs.existsSync(path.join(worldDir, 'important.txt')), false);
+  assert.equal(fs.existsSync(path.join(worldDir, 'world.mt')), true);
+  assert.ok(restored.json().safetyBackup);
+
+  const schedule = await app.inject({ method:'PUT', url:'/api/servers/survival/backups/policy', headers:{ cookie, 'x-requested-with':'ldm' }, payload:{ enabled:true, intervalHours:12, retention:5 } });
+  assert.equal(schedule.statusCode, 200, schedule.body);
+  assert.equal(schedule.json().policy.intervalHours, 12);
+  assert.equal(schedule.json().policy.retention, 5);
+
 });
 
 test.after(async () => {
