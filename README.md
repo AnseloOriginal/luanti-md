@@ -38,7 +38,7 @@ Legacy `data/servers.json` is imported automatically if the SQLite registry is e
 
 ## File manager
 
-The Files tab is restricted to the registered server's world directory, its sibling world-library directory (for uploading new world folders), and, when configured, its server mods directory. It rejects path traversal and symbolic links. It supports browsing, text editing, folder creation, file deletion, individual uploads up to 20 MB, and directory uploads (useful for complete mod folders and importing a world folder into the world library). It is not a general-purpose Ubuntu filesystem browser. ZIP extraction, world import/restore and ContentDB mod discovery are not yet enabled.
+The Files tab is restricted to the registered server's world directory, its sibling world-library directory (for uploading new world folders), and, when configured, its server mods directory. It rejects path traversal and symbolic links. It supports browsing, text editing, folder creation, file deletion, individual uploads up to 20 MB, and directory uploads (useful for complete mod folders and importing a world folder into the world library). It is not a general-purpose Ubuntu filesystem browser. ZIP world import is available from the World library view. ZIP uploads are limited to 20 MB, 1,000 entries and 256 MB uncompressed; symbolic links, traversal paths and existing destination folders are rejected. Imported worlds are not automatically registered or started.
 
 The dashboard account needs read/write access to the world directory, its sibling world-library directory, and the configured mods directory for the operations you enable. Do not run the dashboard as root.
 
@@ -58,4 +58,4 @@ See `deploy/luanti-dashboard.service`. The service account should have least-pri
 
 ## Not yet implemented
 
-Safe ZIP/world import, mod catalog/ContentDB management, resource monitoring and dashboard self-update/rollback. Scheduled backups and world restore are implemented; online backups are best-effort snapshots and may not be transactionally consistent while Luanti is writing to its database. These require separate tested stages; they are not implied by the current setup wizard.
+Mod catalog/ContentDB management, resource monitoring and dashboard self-update/rollback. Scheduled backups and world restore are implemented; online backups are best-effort snapshots and may not be transactionally consistent while Luanti is writing to its database. These require separate tested stages; they are not implied by the current setup wizard.
