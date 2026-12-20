@@ -124,10 +124,12 @@ async function downloadRelease(author, name, release) {
   return buffer;
 }
 async function writePackageMetadata(folder, packageInfo, release) {
+  // Tracking data goes in cdb_* keys. The mod's own "name" must stay as the author wrote it, because
+  // other mods depend on it and ContentDB package names often differ from mod names.
   const file = path.join(folder, 'mod.conf');
   let conf = '';
   try { conf = await fs.readFile(file, 'utf8'); } catch {}
-  const values = { name: packageInfo.name, author: packageInfo.author, release: String(release) };
+  const values = { cdb_author: packageInfo.author, cdb_name: packageInfo.name, cdb_release: String(release) };
   for (const [key, value] of Object.entries(values)) {
     const line = key + ' = ' + value;
     const pattern = new RegExp('^\\s*' + key + '\\s*=.*$', 'm');
@@ -146,12 +148,17 @@ async function readMod(folder, folderName) {
     legacy = (await fs.readFile(path.join(folder, 'depends.txt'), 'utf8'))
       .split(/\r?\n/).map(x => x.trim()).filter(x => x && !x.startsWith('#') && !x.endsWith('?'));
   } catch {}
+  // Older installs stored tracking in author/name/release; newer ones use cdb_* keys.
+  const packageAuthor = value('cdb_author') || value('author');
+  const packageName = value('cdb_name') || value('name');
   return {
     name: value('name') || folderName,
     title: value('title') || folderName,
-    author: value('author'),
-    package: value('name') && value('author') ? value('author') + '/' + value('name') : '',
-    release: Number(value('release')) || 0,
+    author: packageAuthor,
+    packageAuthor,
+    packageName,
+    package: packageName && packageAuthor ? packageAuthor + '/' + packageName : '',
+    release: Number(value('cdb_release') || value('release')) || 0,
     depends: [...new Set([...depends, ...legacy])],
   };
 }
@@ -260,11 +267,11 @@ export default async function contentDbRoutes(app) {
     try {
       const root = await getModsRoot(server);
       const { mods } = await installedMods(root);
-      const tracked = mods.filter(mod => mod.author && mod.name && mod.release > 0);
+      const tracked = mods.filter(mod => mod.packageAuthor && mod.packageName && mod.release > 0);
       const updates = new Map();
       await Promise.all(tracked.map(async mod => {
         try {
-          const details = await json(C + '/api/packages/' + encodeURIComponent(mod.author) + '/' + encodeURIComponent(mod.name) + '/');
+          const details = await json(C + '/api/packages/' + encodeURIComponent(mod.packageAuthor) + '/' + encodeURIComponent(mod.packageName) + '/');
           if (Number(details.release) > mod.release) updates.set(mod.folder, Number(details.release));
         } catch {}
       }));
@@ -344,15 +351,15 @@ export default async function contentDbRoutes(app) {
       const current = await installedMods(root);
       const mod = current.mods.find(item => item.folder === modName);
       if (!mod) return reply.code(404).send({ error: 'Installed mod not found' });
-      if (!mod.author || !mod.name || !mod.release) return reply.code(409).send({ error: 'This mod has no ContentDB release metadata. Reinstall it from ContentDB to enable managed updates.' });
-      const details = await json(C + '/api/packages/' + encodeURIComponent(mod.author) + '/' + encodeURIComponent(mod.name) + '/');
+      if (!mod.packageAuthor || !mod.packageName || !mod.release) return reply.code(409).send({ error: 'This mod has no ContentDB release metadata. Reinstall it from ContentDB to enable managed updates.' });
+      const details = await json(C + '/api/packages/' + encodeURIComponent(mod.packageAuthor) + '/' + encodeURIComponent(mod.packageName) + '/');
       const latest = Number(details.release);
       if (!Number.isInteger(latest) || latest < 1) throw new Error('ContentDB did not return a valid latest release');
       if (latest <= mod.release) return { ok: true, updated: false, release: mod.release };
       stage = path.join(root, '.cdb-update-' + randomUUID());
-      const result = await unpack(await downloadRelease(mod.author, mod.name, latest), stage);
+      const result = await unpack(await downloadRelease(mod.packageAuthor, mod.packageName, latest), stage);
       if (result.mod !== modName) throw new Error('The new release changes the installed mod folder name. Update was stopped to avoid removing the wrong folder.');
-      await writePackageMetadata(result.payload, { author: mod.author, name: mod.name }, latest);
+      await writePackageMetadata(result.payload, { author: mod.packageAuthor, name: mod.packageName }, latest);
       destination = path.join(root, modName);
       previous = path.join(stage, 'previous');
       await fs.rename(destination, previous);
@@ -363,7 +370,7 @@ export default async function contentDbRoutes(app) {
         throw error;
       }
       await fs.rm(stage, { recursive: true, force: true });
-      audit(req.user, server.id, 'ContentDB mod updated: ' + mod.author + '/' + mod.name + ' to release ' + latest);
+      audit(req.user, server.id, 'ContentDB mod updated: ' + mod.packageAuthor + '/' + mod.packageName + ' to release ' + latest);
       return { ok: true, updated: true, mod: modName, release: latest };
     } catch (error) {
       if (stage) {

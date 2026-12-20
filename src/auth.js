@@ -102,7 +102,8 @@ export async function registerAuth(app) {
     const factor = session ? getTotpRecord(session.user) : null;
     return { user: session ? session.user : null, totp: Boolean(factor?.enabled) };
   });
-  app.post('/api/login', async (req, reply) => {
+  // Unauthenticated route: keep its body tiny instead of the 28 MB limit used for uploads.
+  app.post('/api/login', { bodyLimit: 4096 }, async (req, reply) => {
     const { username, password } = req.body || {};
     const name = String(username || ''), ip = clientIp(req);
     if (throttled(ip)) return reply.code(429).send({ error: 'Too many attempts. Try again in a few minutes.' });
@@ -111,10 +112,12 @@ export async function registerAuth(app) {
     if (!valid) { recordFailure(ip); return reply.code(401).send({ error: 'Wrong username or password' }); }
     const factor = getTotpRecord(name);
     if (factor?.enabled) {
-      const step = verifyTotp(decryptSecret(factor.secretCiphertext), req.body?.code, factor.lastStep);
+      // Asking for the code is the normal second step of signing in, not a failed attempt.
+      if (!req.body?.code) return { needCode: true, error: null };
+      const step = verifyTotp(decryptSecret(factor.secretCiphertext), req.body.code, factor.lastStep);
       if (step === null) {
         recordFailure(ip);
-        return { needCode: true, error: req.body?.code ? 'Invalid or expired authenticator code' : null };
+        return { needCode: true, error: 'Invalid or expired authenticator code' };
       }
       saveTotpRecord(name, factor.secretCiphertext, true, step);
     }

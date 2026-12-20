@@ -88,6 +88,8 @@ export default async function fileRoutes(app) {
     try {
       const root = selectedRoot(req.fileServer, req.query.area);
       const target = await safeTarget(root, relative);
+      // "./", "a/.." and similar resolve to the root itself, so compare resolved paths, not the raw string.
+      if (target === await fs.realpath(root)) return reply.code(400).send({ error: 'Cannot delete the selected root directory' });
       if (req.query.area === 'library') {
         const registered = getServers().some(server => inside(target, path.resolve(server.worldDir)) || inside(path.resolve(server.worldDir), target));
         if (registered) return reply.code(409).send({ error: 'This folder contains a registered server world and cannot be deleted from the library.' });
