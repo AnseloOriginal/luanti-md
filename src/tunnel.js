@@ -153,17 +153,25 @@ export async function startTunnelSupervisor() {
   if (restartTimer) clearTimeout(restartTimer);
   restartTimer = null;
   const activeTunnelId = setting('id');
-  const log = await fs.open(path.join(DATA_DIR, 'cloudflared.log'), 'a', 0o600);
+  const logFile = path.join(DATA_DIR, 'cloudflared.log');
+  // Keep one previous log and never let the file grow without bound.
+  try { if ((await fs.stat(logFile)).size > 5 * 1024 * 1024) await fs.rename(logFile, logFile + '.1'); } catch {}
+  const log = await fs.open(logFile, 'a', 0o600);
   const stream = log.createWriteStream();
-  child = spawn(BINARY, ['tunnel', 'run', '--token-file', TOKEN_FILE], { stdio: ['ignore', 'pipe', 'pipe'] });
-  child.stdout.pipe(stream, { end: false });
-  child.stderr.pipe(stream, { end: false });
-  child.once('spawn', () => { restartDelay = 1500; });
-  child.once('error', error => { stream.write(`\ncloudflared spawn error: ${error.message}\n`); });
-  child.once('close', (code, signal) => {
+  const proc = spawn(BINARY, ['tunnel', 'run', '--token-file', TOKEN_FILE], { stdio: ['ignore', 'pipe', 'pipe'] });
+  child = proc;
+  proc.stdout.pipe(stream, { end: false });
+  proc.stderr.pipe(stream, { end: false });
+  // Only treat the connector as healthy after it has stayed up for a while; otherwise a bad token
+  // would be retried every 1.5 seconds forever instead of backing off.
+  let stableTimer = null;
+  proc.once('spawn', () => { stableTimer = setTimeout(() => { restartDelay = 1500; }, 30000); stableTimer.unref(); });
+  proc.once('error', error => { stream.write(`\ncloudflared spawn error: ${error.message}\n`); });
+  proc.once('close', (code, signal) => {
+    if (stableTimer) clearTimeout(stableTimer);
     stream.write(`\ncloudflared exited (code=${code}, signal=${signal})\n`);
     stream.end(); log.close();
-    child = null;
+    if (child === proc) child = null; // a late close must not clear a newer connector
     if (!stopping && setting('token') && setting('id') === activeTunnelId) {
       const delay = restartDelay;
       restartDelay = Math.min(restartDelay * 2, 60000);
@@ -172,6 +180,30 @@ export async function startTunnelSupervisor() {
     }
   });
   return true;
+}
+
+/** Stops the connector and waits (up to 8 s) for it to exit so Cloudflare sees the connections drop. */
+async function stopConnector() {
+  stopping = true;
+  if (restartTimer) clearTimeout(restartTimer);
+  restartTimer = null;
+  const proc = child;
+  if (!proc || proc.exitCode !== null) return;
+  await new Promise(resolve => {
+    const timer = setTimeout(resolve, 8000);
+    proc.once('close', () => { clearTimeout(timer); resolve(); });
+    proc.kill('SIGTERM');
+  });
+}
+
+async function connectionCount(token, accountId, id, fallback) {
+  try {
+    const list = await cf(token, `/accounts/${encodeURIComponent(accountId)}/cfd_tunnel/${encodeURIComponent(id)}/connections`);
+    // The result is one entry per connector, each with its edge connections in `conns`.
+    return Array.isArray(list) ? list.reduce((n, connector) => n + (Array.isArray(connector.conns) ? connector.conns.length : 1), 0) : 0;
+  } catch {
+    return Array.isArray(fallback) ? fallback.length : 0;
+  }
 }
 
 export async function tunnelStatus() {
@@ -188,7 +220,7 @@ export async function tunnelStatus() {
     name: setting('name'),
     hostname: setting('hostname'),
     status: remote.status || 'unknown',
-    connections: Array.isArray(remote.connections) ? remote.connections.length : 0,
+    connections: await connectionCount(token, accountId, id, remote.connections),
   };
 }
 
@@ -198,15 +230,25 @@ export async function removeTunnel(username, code) {
   if (!id) return { ok: true };
   const apiToken = decryptSecret(setting('apiToken'));
   const accountId = setting('accountId'), zoneId = setting('zoneId'), recordId = setting('dnsRecordId');
-  stopping = true;
-  if (restartTimer) clearTimeout(restartTimer);
-  restartTimer = null;
-  if (child) { child.kill('SIGTERM'); child = null; }
+  const base = `/accounts/${encodeURIComponent(accountId)}/cfd_tunnel/${encodeURIComponent(id)}`;
+
+  await stopConnector();
+  try {
+    // Cloudflare refuses to delete a tunnel that still has connections, and keeps counting them for minutes
+    // after the connector stops, so clear them explicitly first.
+    await cf(apiToken, `${base}/connections`, { method: 'DELETE' }).catch(() => {});
+    await cf(apiToken, base, { method: 'DELETE' });
+  } catch (error) {
+    // Nothing was removed. Bring the connector back so remote access is not lost half-way through.
+    stopping = false;
+    startTunnelSupervisor().catch(() => {});
+    throw new Error(`Could not remove the tunnel: ${error.message}. Nothing was changed and the connector was restarted; try again in a minute.`);
+  }
+  // The tunnel is gone, so the DNS record would only point at nothing.
   if (recordId) {
     try { await cf(apiToken, `/zones/${encodeURIComponent(zoneId)}/dns_records/${encodeURIComponent(recordId)}`, { method: 'DELETE' }); } catch {}
   }
-  await cf(apiToken, `/accounts/${encodeURIComponent(accountId)}/cfd_tunnel/${encodeURIComponent(id)}`, { method: 'DELETE' });
-  for (const key of ['apiToken','accountId','zoneId','hostname','name','id','token','dnsRecordId']) deleteSetting('tunnel.' + key);
+  for (const key of ['apiToken', 'accountId', 'zoneId', 'hostname', 'name', 'id', 'token', 'dnsRecordId']) deleteSetting('tunnel.' + key);
   await fs.rm(TOKEN_FILE, { force: true });
   return { ok: true };
 }
