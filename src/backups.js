@@ -3,6 +3,9 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { createReadStream, createWriteStream } from 'node:fs';
+import { pipeline } from 'node:stream/promises';
+import { createGzip } from 'node:zlib';
 import { DATA_DIR, getSetting, setSetting, getServer, getServers } from './config.js';
 import { serviceStatus } from './systemd.js';
 
@@ -48,10 +51,51 @@ async function rejectSymlinks(root, current = root) {
   }
 }
 
+// Manual backups and the safety backup taken before a restore carry a ".keep" marker and are never
+// pruned. Retention only trims automatic (scheduled) backups, so a restore cannot silently delete history.
+const keepMarker = file => `${file}.keep`;
+
 async function prune(id, retention) {
   const dir = backupDir(id);
-  const names = (await fs.readdir(dir)).filter(n => n.endsWith('.tar.gz')).sort();
+  const all = await fs.readdir(dir);
+  const kept = new Set(all.filter(n => n.endsWith('.keep')).map(n => n.slice(0, -'.keep'.length)));
+  const names = all.filter(n => n.endsWith('.tar.gz') && !kept.has(n)).sort();
   for (const name of names.slice(0, Math.max(0, names.length - retention))) await fs.rm(path.join(dir, name), { force: true });
+}
+
+// Copying a SQLite file while Luanti is writing to it can produce a corrupt copy of the map. Unless the
+// server is confirmed stopped, take a consistent snapshot of each database through SQLite's backup API
+// and archive the snapshots in place of the live files.
+async function writeArchive(world, destination, live) {
+  const parent = path.dirname(world);
+  const base = path.basename(world);
+  const databases = live
+    ? (await fs.readdir(world, { withFileTypes: true })).filter(e => e.isFile() && e.name.endsWith('.sqlite')).map(e => e.name)
+    : [];
+  if (!databases.length) {
+    await runTar(['--create', '--gzip', '--file', destination, '--directory', parent, base]);
+    return;
+  }
+  const work = await fs.mkdtemp(path.join(DATA_DIR, 'backup-tmp-'));
+  try {
+    const snapshots = path.join(work, base);
+    await fs.mkdir(snapshots);
+    const { DatabaseSync, backup } = await import('node:sqlite');
+    for (const name of databases) {
+      const db = new DatabaseSync(path.join(world, name), { readOnly: true });
+      try {
+        db.exec('PRAGMA busy_timeout = 15000');
+        await backup(db, path.join(snapshots, name));
+      } catch (error) {
+        throw new Error(`could not take a consistent copy of ${name}: ${error.message}`);
+      } finally { db.close(); }
+    }
+    const tarFile = path.join(work, 'world.tar');
+    const skip = databases.flatMap(n => ['', '-journal', '-wal', '-shm'].map(suffix => `--exclude=${base}/${n}${suffix}`));
+    await runTar(['--create', '--file', tarFile, '--directory', parent, '--no-wildcards', '--anchored', ...skip, base]);
+    await runTar(['--append', '--file', tarFile, '--directory', work, base]);
+    await pipeline(createReadStream(tarFile), createGzip(), createWriteStream(destination, { mode: 0o600 }));
+  } finally { await fs.rm(work, { recursive: true, force: true }); }
 }
 
 export async function createBackup(server, { reason = 'manual', retention, alreadyLocked = false } = {}) {
@@ -69,15 +113,17 @@ export async function createBackup(server, { reason = 'manual', retention, alrea
     const filename = backupName(server.id);
     const destination = path.join(dir, filename);
     try {
-      await runTar(['--create', '--gzip', '--file', destination, '--directory', path.dirname(world), path.basename(world)]);
+      const service = await serviceStatus(server);
+      await writeArchive(world, destination, !['inactive', 'failed'].includes(service.state));
       const info = await fs.stat(destination);
       if (!info.size) throw new Error('Backup archive is empty');
-      const policy = getBackupPolicy(server.id);
-      await prune(server.id, retention ?? policy.retention);
-      const result = { id: filename, name: filename, size: info.size, createdAt: info.mtime.toISOString(), reason };
-      return result;
+      const automatic = reason === 'scheduled';
+      if (!automatic) await fs.writeFile(keepMarker(destination), '', { mode: 0o600 });
+      if (automatic) await prune(server.id, retention ?? getBackupPolicy(server.id).retention);
+      return { id: filename, name: filename, size: info.size, createdAt: info.mtime.toISOString(), reason, protected: !automatic };
     } catch (error) {
       await fs.rm(destination, { force: true });
+      await fs.rm(keepMarker(destination), { force: true });
       throw new Error(`Backup failed: ${error.stderr?.trim() || error.message}`);
     }
   } finally { if (!alreadyLocked) running.delete(server.id); }
@@ -87,11 +133,13 @@ export async function listBackups(id) {
   if (!isSafeId(id)) throw new Error('Invalid server ID');
   const dir = backupDir(id);
   await fs.mkdir(dir, { recursive: true, mode: 0o700 });
-  const names = (await fs.readdir(dir)).filter(n => n.endsWith('.tar.gz') && !n.includes('/') && !n.includes('..'));
+  const all = await fs.readdir(dir);
+  const kept = new Set(all.filter(n => n.endsWith('.keep')).map(n => n.slice(0, -'.keep'.length)));
+  const names = all.filter(n => n.endsWith('.tar.gz') && !n.includes('/') && !n.includes('..'));
   const items = await Promise.all(names.map(async name => {
     const st = await fs.lstat(path.join(dir, name));
     if (!st.isFile() || st.isSymbolicLink()) return null;
-    return { id: name, name, size: st.size, createdAt: st.mtime.toISOString() };
+    return { id: name, name, size: st.size, createdAt: st.mtime.toISOString(), protected: kept.has(name) };
   }));
   return items.filter(Boolean).sort((a,b) => b.createdAt.localeCompare(a.createdAt));
 }
@@ -109,6 +157,7 @@ export async function backupPath(id, name) {
 export async function deleteBackup(id, name) {
   const file = await backupPath(id, name);
   await fs.rm(file);
+  await fs.rm(keepMarker(file), { force: true });
 }
 
 export async function restoreBackup(server, name) {

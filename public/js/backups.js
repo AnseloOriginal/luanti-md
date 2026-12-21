@@ -11,13 +11,13 @@ export default {
     const enabled = el('input', { type:'checkbox' });
     const interval = el('select', { class:'field' },
       ...[1,6,12,24,48,72,168,336,720].map(n => el('option',{value:n}, n < 24 ? `Every ${n} hour${n===1?'':'s'}` : n===24?'Daily':n===168?'Weekly':`Every ${n/24} days`)));
-    const retention = el('select', { class:'field' }, ...[3,5,7,10,14,20,30,50,100].map(n=>el('option',{value:n},`Keep ${n} backups`)));
+    const retention = el('select', { class:'field' }, ...[3,5,7,10,14,20,30,50,100].map(n=>el('option',{value:n},`Keep ${n} automatic backups`)));
     const save = el('button', { class:'btn', type:'button', onclick:savePolicy }, 'Save schedule');
     const schedule = el('section',{class:'backup-schedule setup-card'},
       el('h2',{},'Automatic backups'),
       el('label',{class:'check'},enabled,'Enable scheduled backups'),
       el('label',{class:'setup-field'},el('span',{},'Frequency'),interval),
-      el('label',{class:'setup-field'},el('span',{},'Retention'),retention),
+      el('label',{class:'setup-field'},el('span',{},'Retention (manual and pre-restore backups are never deleted automatically)'),retention),
       save,note);
     add(root, el('section',{class:'section'},el('h2',{},'World backups'),el('p',{class:'sub'},'Create a compressed snapshot of this server world, download it, or restore a previous snapshot.'),create),
       schedule, el('section',{class:'section'},el('h2',{},'Backup history'),list));
@@ -33,7 +33,7 @@ export default {
         if (!data.backups.length) list.append(el('p',{class:'sub'},'No backups yet. Create your first backup above.'));
         for (const item of data.backups) {
           const row = el('article',{class:'backup-row'},
-            el('div',{},el('strong',{},new Date(item.createdAt).toLocaleString()),el('p',{class:'sub'},`${formatSize(item.size)} · ${item.name}`)),
+            el('div',{},el('strong',{},new Date(item.createdAt).toLocaleString()),el('p',{class:'sub'},`${formatSize(item.size)} · ${item.protected ? 'kept until you delete it · ' : ''}${item.name}`)),
             el('div',{class:'backup-actions'},
               el('a',{class:'btn small',href:`/api/servers/${serverId}/backups/${encodeURIComponent(item.name)}/download`},'Download'),
               el('button',{class:'btn small',type:'button',onclick:()=>restore(item)},'Restore'),
