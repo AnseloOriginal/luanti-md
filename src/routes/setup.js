@@ -2,48 +2,14 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { saveServer, getServers } from '../config.js';
 import { audit } from '../audit.js';
-
-const CANDIDATE_ROOTS = ['/opt/luanti', '/var/lib/luanti', '/srv/luanti', '/home/luanti', '/home/minetest'];
-const CONFIG_NAMES = ['luanti.conf', 'minetest.conf'];
-const MOD_DIRS = ['/opt/luanti/luanti/mods','/opt/luanti/mods','/usr/share/luanti/mods','/usr/share/games/minetest/mods','/home/luanti/.minetest/mods'];
-const WORLD_MARKER = 'world.mt';
+import { discoverInstallation } from '../discovery.js';
 
 async function exists(file) { try { await fs.access(file); return true; } catch { return false; } }
-async function walkWorlds(root, depth = 0, out = []) {
-  if (depth > 4 || out.length >= 100) return out;
-  let entries;
-  try { entries = await fs.readdir(root, { withFileTypes: true }); } catch { return out; }
-  if (entries.some(e => e.isFile() && e.name === WORLD_MARKER)) {
-    out.push({ worldDir: root, name: path.basename(root) });
-    return out;
-  }
-  for (const entry of entries) {
-    if (!entry.isDirectory() || entry.isSymbolicLink() || ['node_modules','.git','cache'].includes(entry.name)) continue;
-    await walkWorlds(path.join(root, entry.name), depth + 1, out);
-  }
-  return out;
-}
 
 export default async function setupRoutes(app) {
   app.get('/api/setup/discover', async () => {
-    const worlds = [];
-    for (const root of CANDIDATE_ROOTS) await walkWorlds(root, 0, worlds);
-    const configs = [];
-    for (const root of ['/etc/luanti', '/etc/minetest', '/opt/luanti', '/home/luanti/.minetest', '/home/luanti/.config/luanti']) {
-      for (const name of CONFIG_NAMES) {
-        const file = path.join(root, name);
-        if (await exists(file)) configs.push(file);
-      }
-    }
-    const modDirs = [];
-    for (const dir of MOD_DIRS) if (await exists(dir)) modDirs.push(dir);
-    let units = [];
-    try {
-      const { execFile } = await import('node:child_process');
-      const output = await new Promise(resolve => execFile('systemctl', ['list-unit-files','--type=service','--no-legend','--no-pager'], { timeout: 8000 }, (_, stdout) => resolve(String(stdout || ''))));
-      units = output.split('\n').map(line => line.trim().split(/\s+/)[0]).filter(name => /(?:luanti|minetest)/i.test(name) && name.endsWith('.service'));
-    } catch {}
-    return { worlds, configs, units, modDirs };
+    const roots = process.env.LUANTI_DISCOVERY_ROOTS ? process.env.LUANTI_DISCOVERY_ROOTS.split(':').filter(Boolean) : undefined;
+    return discoverInstallation({ roots });
   });
 
 

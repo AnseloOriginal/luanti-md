@@ -110,10 +110,11 @@ function renderEmpty(){
     note.textContent='Searching common Luanti locations…';
     try{const d=await api('/setup/discover');clear(discovered);
       if(!d.worlds.length)discovered.append(el('p',{class:'sub'},'No worlds found in common locations. Enter the path manually.'));
-      for(const w of d.worlds)discovered.append(el('button',{class:'btn small',type:'button',onclick:()=>{world.value=w.worldDir;if(!id.value)id.value=w.name.toLowerCase().replace(/[^a-z0-9-]+/g,'-').replace(/^-|-$/g,'').slice(0,32);if(!name.value)name.value=w.name;}},`Use world: ${w.worldDir}`));
-      if(d.configs.length){configPath.value=d.configs[0];}
-      if(d.units.length){unit.value=d.units[0];}
-      if(d.modDirs.length){mods.value=d.modDirs[0];}
+      for(const w of d.worlds)discovered.append(el('button',{class:'btn small',type:'button',onclick:()=>{
+        world.value=w.worldDir;if(!id.value)id.value=w.name.toLowerCase().replace(/[^a-z0-9-]+/g,'-').replace(/^-|-$/g,'').slice(0,32);if(!name.value)name.value=w.name;
+        unit.value=w.unit||'';configPath.value=w.configFile||'';log.value=w.logFile||'';mods.value=w.modsDir||'';
+        note.textContent=[w.unit?`systemd unit ${w.unit}`:'no systemd unit matched this world (enter it if you have one)',w.configFile?'config found':'no config found',w.logFile?'log found':'no debug.txt found',w.modsDir?'mods folder found':'no mods folder found'].join(' · ');
+      }},`Use world: ${w.worldDir}`));
       note.textContent=`Found ${d.worlds.length} world(s), ${d.configs.length} config(s), ${d.units.length} service(s), ${d.modDirs.length} mod directory(ies). Select a world below.`;
     }catch(e){note.textContent=e.message;}
   }},'Discover installation');
