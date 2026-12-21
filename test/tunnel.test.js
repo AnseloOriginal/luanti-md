@@ -8,7 +8,7 @@ const data = fs.mkdtempSync(path.join(os.tmpdir(), 'luanti-tunnel-test-'));
 process.env.DASHBOARD_DATA = data;
 process.env.DASHBOARD_ADMIN_PASSWORD = 'tunnel-test-password';
 
-const { installFakeCloudflare } = await import('./helpers/fake-cloudflare.js');
+const { installFakeCloudflare } = await import('../test-support/fake-cloudflare.js');
 const cf = installFakeCloudflare();
 const config = await import('../src/config.js');
 const { encryptSecret } = await import('../src/secrets.js');

@@ -29,7 +29,7 @@ jobs:
           fi
       - run: npm ci
       - name: Syntax-check application JavaScript
-        run: find src public/js test -name '*.js' -print0 | xargs -0 -n1 node --check
+        run: find src public/js test test-support -name '*.js' -print0 | xargs -0 -n1 node --check
       - name: Enforce production dependency security
         run: npm audit --omit=dev
       - name: Run tests
