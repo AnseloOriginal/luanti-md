@@ -1,3 +1,4 @@
+import qrcode from 'qrcode-generator';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -132,7 +133,11 @@ export async function registerAuth(app) {
     if (getTotpRecord(req.user)?.enabled) return reply.code(409).send({ error: 'Two-factor authentication is already enabled. Disable it first before replacing the authenticator.' });
     const secret = newTotpSecret();
     saveTotpRecord(req.user, encryptSecret(secret), false, -1);
-    return { secret, uri: totpUri(secret, req.user) };
+    const uri = totpUri(secret, req.user);
+    const qr = qrcode(0, 'M');
+    qr.addData(uri);
+    qr.make();
+    return { secret, uri, qr: qr.createSvgTag({ cellSize: 6, margin: 4, scalable: true }) };
   });
   app.post('/api/2fa/enable', async (req, reply) => {
     const factor = getTotpRecord(req.user);

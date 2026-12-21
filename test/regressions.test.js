@@ -59,6 +59,8 @@ test('the 2FA code prompt does not count as a failed sign-in', async () => {
   // Enrol admin in 2FA.
   const setup = await app.inject({ method: 'POST', url: '/api/2fa/setup', headers: auth, payload: { currentPassword: 'review-test-password' } });
   assert.equal(setup.statusCode, 200, setup.body);
+  assert.match(setup.json().qr, /^<svg/, 'setup must return a QR code to scan');
+  assert.ok(setup.json().qr.includes('<path') || setup.json().qr.includes('<rect'));
   const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
   let bits = 0, val = 0; const key = [];
   for (const ch of setup.json().secret) { val = (val << 5) | A.indexOf(ch); bits += 5; if (bits >= 8) { key.push((val >>> (bits - 8)) & 255); bits -= 8; } val &= (1 << bits) - 1; }

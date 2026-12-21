@@ -183,3 +183,7 @@ button.slot:hover { background: #3a6bcb; }
 .backup-actions { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
 .backup-actions a { text-decoration:none; }
 @media(max-width:650px) { .backup-row { align-items:flex-start; flex-direction:column; } }
+
+/* ---------- two-factor setup ---------- */
+.qr { display: block; width: 200px; height: 200px; margin: 0 auto; background: #fff; border: 2px solid var(--ink); padding: 4px; image-rendering: pixelated; }
+.secret-key { display: block; text-align: center; font-family: var(--mono); font-size: 1rem; letter-spacing: 0.06em; word-break: break-word; background: var(--paper); border: 1px solid var(--line); padding: 8px; user-select: all; }

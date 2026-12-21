@@ -29,7 +29,7 @@ export function toast(message, kind = 'ok') {
 export function confirmDialog({ title, body, confirmLabel = 'Confirm', danger = false, input = null }) {
   return new Promise((resolve) => {
     const field = input
-      ? el('input', { class: 'field', type: 'text', placeholder: input.placeholder || '', maxlength: input.maxlength || 200, 'aria-label': input.label })
+      ? el('input', { class: 'field', type: input.type || 'text', autocomplete: input.autocomplete || 'off', inputmode: input.inputmode, placeholder: input.placeholder || '', maxlength: input.maxlength || 200, 'aria-label': input.label })
       : null;
     const dlg = el(
       'dialog',
@@ -84,4 +84,40 @@ export function timeAgo(iso) {
 export function add(parent, ...kids) {
   parent.append(...kids.flat().filter((k) => k != null && k !== false));
   return parent;
+}
+
+/** Shows the QR code and manual key for an authenticator app, then asks for the first code. Resolves to the code or null. */
+export function totpSetupDialog({ secret, qr }) {
+  return new Promise((resolve) => {
+    const code = el('input', { class: 'field', type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6, placeholder: '000000', 'aria-label': '6-digit code' });
+    const grouped = secret.replace(/(.{4})/g, '$1 ').trim();
+    const dlg = el(
+      'dialog',
+      { class: 'dlg' },
+      el(
+        'form',
+        { method: 'dialog' },
+        el('h2', {}, 'Set up two-factor authentication'),
+        el('p', {}, 'Scan this code with an authenticator app (Google Authenticator, Authy, 1Password, Aegis), then enter the 6-digit code it shows.'),
+        el('img', { class: 'qr', alt: 'QR code for your authenticator app', src: `data:image/svg+xml;utf8,${encodeURIComponent(qr)}` }),
+        el('p', { class: 'sub' }, 'Cannot scan? Enter this key in the app instead:'),
+        el('code', { class: 'secret-key' }, grouped),
+        code,
+        el(
+          'div',
+          { class: 'dlg-actions' },
+          el('button', { class: 'btn', type: 'button', onclick: () => dlg.close('cancel') }, 'Cancel'),
+          el('button', { class: 'btn primary', type: 'submit', value: 'ok' }, 'Verify and enable'),
+        ),
+      ),
+    );
+    dlg.addEventListener('close', () => {
+      const ok = dlg.returnValue === 'ok';
+      dlg.remove();
+      resolve(ok ? code.value.trim() : null);
+    });
+    document.body.append(dlg);
+    dlg.showModal();
+    code.focus();
+  });
 }
