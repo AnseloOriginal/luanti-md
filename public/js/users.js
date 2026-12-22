@@ -37,8 +37,8 @@ export default {
     const createNote = el('p', { class: 'sub' });
     const username = el('input', { class: 'field', required: true, minlength: 2, maxlength: 32, autocomplete: 'off' });
     const password = el('input', { class: 'field', type: 'password', required: true, minlength: 10, autocomplete: 'new-password' });
-    const role = roleSelect(roles, 'operator');
-    const scope = scopeControls(servers, ['*']);
+    const role = roleSelect(roles, 'viewer');
+    const scope = scopeControls(servers, []);
     role.addEventListener('change', () => scope.setRole(role.value));
     const createForm = el('form', { class: 'setup-card user-create' },
       field('Username', username), field('Initial password (10 characters minimum)', password),
