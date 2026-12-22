@@ -30,7 +30,7 @@ export default {
         );
         const tunnelCards = (pool.tunnels || []).map(tunnel => el('section', { class:'section tunnel-slot' },
           el('div', { class:'tunnel-slot-head' }, el('h2', {}, 'Tunnel ' + tunnel.slot),
-            el('span', { class:'chip ' + (tunnel.configured ? 'state-active' : 'state-unknown') }, tunnel.configured ? 'Configured' : 'Empty')),
+            el('span', { class:'chip ' + ('state-unknown') }, tunnel.configured ? 'Configured' : 'Empty')),
           el('dl', { class:'facts' },
             el('dt', {}, 'Assignment'), el('dd', {}, tunnel.serverName || 'Unassigned'),
             el('dt', {}, 'Public endpoint'), el('dd', {}, tunnel.publicHostname ? tunnel.publicHostname + ':' + tunnel.publicPort : 'Not configured'),
