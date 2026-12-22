@@ -18,7 +18,7 @@ test('reads the verified Playit v2 get_status IPC response', async () => {
     const lines = readline.createInterface({ input: socket });
     lines.once('line', line => {
       const request = JSON.parse(line);
-      assert.equal(request.request.request.type, 'get_status');
+      assert.equal(request.request.type, 'get_status');
       socket.write(JSON.stringify({
         message_kind: 'response',
         data: {
