@@ -16,14 +16,17 @@ export default async function serversRoutes(app) {
   app.get('/api/servers', async (req, reply) => {
     let servers;
     try {
-      servers = getServers();
+      const allServers = getServers();
+      servers = req.account?.role === 'owner' || req.account?.serverIds?.[0] === '*'
+        ? allServers
+        : allServers.filter(server => req.account?.serverIds?.includes(server.id));
     } catch (e) {
       return reply.code(500).send({ error: `server registry: ${e.message}` });
     }
     const out = await Promise.all(
       servers.map(async (s) => {
         const service = await serviceStatus(s);
-        return { id: s.id, name: s.name, state: service.state, modsDir: s.modsDir, worldLibraryDir: path.dirname(s.worldDir) };
+        return { id: s.id, name: s.name, state: service.state, modsDir: Boolean(s.modsDir) };
       }),
     );
     return { servers: out };

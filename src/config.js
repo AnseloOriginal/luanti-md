@@ -21,7 +21,10 @@ db.exec(`
     username TEXT PRIMARY KEY, secretCiphertext TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 0, lastStep INTEGER NOT NULL DEFAULT 0
   );
   CREATE TABLE IF NOT EXISTS users (
-    username TEXT PRIMARY KEY, passwordHash TEXT NOT NULL, updatedAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    username TEXT PRIMARY KEY, passwordHash TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'admin', active INTEGER NOT NULL DEFAULT 1,
+    serverIds TEXT NOT NULL DEFAULT '[]',
+    updatedAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   );
   CREATE TABLE IF NOT EXISTS servers (
     id TEXT PRIMARY KEY, name TEXT NOT NULL, unit TEXT, systemd TEXT NOT NULL DEFAULT 'system',
@@ -29,6 +32,11 @@ db.exec(`
     createdAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updatedAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   );
 `);
+
+const userColumns = db.prepare('PRAGMA table_info(users)').all().map(column => column.name);
+if (!userColumns.includes('role')) db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'admin'");
+if (!userColumns.includes('active')) db.exec('ALTER TABLE users ADD COLUMN active INTEGER NOT NULL DEFAULT 1');
+if (!userColumns.includes('serverIds')) db.exec("ALTER TABLE users ADD COLUMN serverIds TEXT NOT NULL DEFAULT '[]'");
 
 const serverColumns = db.prepare('PRAGMA table_info(servers)').all().map(column => column.name);
 if (!serverColumns.includes('modsDir')) db.exec('ALTER TABLE servers ADD COLUMN modsDir TEXT');
@@ -86,15 +94,41 @@ export function saveServer(raw) {
 }
 export function removeServer(id) { return db.prepare('DELETE FROM servers WHERE id=?').run(id).changes > 0; }
 
+function userRow(row) {
+  if (!row) return null;
+  let serverIds = [];
+  try { serverIds = JSON.parse(row.serverIds || '[]'); } catch {}
+  return { ...row, active: Boolean(row.active), serverIds: Array.isArray(serverIds) ? serverIds : [] };
+}
 export function getUserRecord(username) {
-  return db.prepare('SELECT username, passwordHash, updatedAt FROM users WHERE username=?').get(username) || null;
+  return userRow(db.prepare('SELECT username,passwordHash,role,active,serverIds,updatedAt FROM users WHERE username=?').get(username));
 }
 export function getUserRecords() {
-  return db.prepare('SELECT username, passwordHash, updatedAt FROM users ORDER BY username').all();
+  return db.prepare('SELECT username,passwordHash,role,active,serverIds,updatedAt FROM users ORDER BY username').all().map(userRow);
 }
-export function saveUserRecord(username, passwordHash) {
-  db.prepare(`INSERT INTO users(username,passwordHash,updatedAt) VALUES(?,?,CURRENT_TIMESTAMP)
-    ON CONFLICT(username) DO UPDATE SET passwordHash=excluded.passwordHash,updatedAt=CURRENT_TIMESTAMP`).run(username,passwordHash);
+export function saveUserRecord(username, passwordHash, options = {}) {
+  const current = getUserRecord(username);
+  const role = options.role || current?.role || 'admin';
+  const active = options.active === undefined ? (current?.active ?? true) : Boolean(options.active);
+  const serverIds = options.serverIds === undefined ? (current ? current.serverIds : ['*']) : options.serverIds;
+  db.prepare(`INSERT INTO users(username,passwordHash,role,active,serverIds,updatedAt) VALUES(?,?,?,?,?,CURRENT_TIMESTAMP)
+    ON CONFLICT(username) DO UPDATE SET passwordHash=excluded.passwordHash,role=excluded.role,
+    active=excluded.active,serverIds=excluded.serverIds,updatedAt=CURRENT_TIMESTAMP`)
+    .run(username,passwordHash,role,active ? 1 : 0,JSON.stringify(serverIds));
+}
+export function updateUserRecord(username, options = {}) {
+  const current = getUserRecord(username);
+  if (!current) return null;
+  const role = options.role ?? current.role;
+  const active = options.active === undefined ? current.active : Boolean(options.active);
+  const serverIds = options.serverIds === undefined ? current.serverIds : options.serverIds;
+  db.prepare('UPDATE users SET role=?,active=?,serverIds=?,updatedAt=CURRENT_TIMESTAMP WHERE username=?')
+    .run(role,active ? 1 : 0,JSON.stringify(serverIds),username);
+  return getUserRecord(username);
+}
+export function deleteUserRecord(username) {
+  db.prepare('DELETE FROM users WHERE username=?').run(username);
+  db.prepare('DELETE FROM totp WHERE username=?').run(username);
 }
 
 export function getTotpRecord(username) {

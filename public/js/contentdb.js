@@ -6,6 +6,7 @@ export default {
   label: 'ContentDB',
   mount(root, ctx) {
     const id = ctx.server.id;
+    const readOnly = ctx.role === 'viewer';
     const search = el('input', { class: 'field', type: 'search', placeholder: 'Search Luanti mods…', maxlength: 100 });
     const btn = el('button', { class: 'btn primary', type: 'button', onclick: run }, 'Search');
     const results = el('div', { class: 'file-list' });
@@ -33,14 +34,16 @@ export default {
               : 'Not tracked by ContentDB. Reinstall from ContentDB to enable managed updates.'),
           );
           const actions = el('div', { class: 'log-bar' });
-          if (mod.updateRelease) {
+          if (!readOnly && mod.updateRelease) {
             const update = el('button', { class: 'btn small primary', type: 'button' }, 'Update');
             update.addEventListener('click', () => updateMod(mod, update));
             add(actions, update);
           }
-          const remove = el('button', { class: 'btn small', type: 'button' }, 'Remove');
-          remove.addEventListener('click', () => removeMod(mod, remove));
-          add(actions, remove);
+          if (!readOnly) {
+            const remove = el('button', { class: 'btn small', type: 'button' }, 'Remove');
+            remove.addEventListener('click', () => removeMod(mod, remove));
+            add(actions, remove);
+          }
           add(installed, el('div', { class: 'file-row' }, details, actions));
         }
       } catch (error) {
@@ -58,8 +61,8 @@ export default {
         const data = await api('/servers/' + id + '/contentdb/search?q=' + encodeURIComponent(query));
         msg.textContent = data.packages.length ? data.packages.length + ' package(s) found.' : 'No matching mods.';
         for (const pkg of data.packages) {
-          const action = el('button', { class: 'btn small', type: 'button' }, 'Install');
-          action.addEventListener('click', () => install(pkg, action));
+          const action = readOnly ? null : el('button', { class: 'btn small', type: 'button' }, 'Install');
+          if (action) action.addEventListener('click', () => install(pkg, action));
           add(results, el('div', { class: 'file-row' },
             el('div', {},
               el('strong', {}, pkg.title),

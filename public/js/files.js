@@ -5,6 +5,7 @@ export default {
   id: 'files', label: 'Files',
   mount(root, ctx) {
     const serverId = ctx.server.id;
+    const readOnly = ctx.role === 'viewer';
     let current = '', opened = null, area = 'world';
     const crumb = el('div', { class: 'sub' });
     const list = el('div', { class: 'file-list' });
@@ -23,6 +24,7 @@ export default {
     const folderBtn = el('button', { class: 'btn', type: 'button', onclick: newFolder }, 'New folder');
     const back = el('button', { class: 'btn', type: 'button', onclick: () => { current = current.split('/').slice(0, -1).join('/'); load(); } }, 'Up one level');
     importWorldBtn.hidden = true; worldZip.hidden = true;
+    if (readOnly) { folderBtn.hidden = true; uploadBtn.hidden = true; folderUploadBtn.hidden = true; save.hidden = true; }
     add(root, el('div', { class: 'log-bar' }, areaSelect, back, folderBtn, uploadBtn, folderUploadBtn, importWorldBtn, worldZip, upload, folderUpload, save), crumb, list, editor);
 
     async function load() {
@@ -35,7 +37,7 @@ export default {
           const row = el('div', { class: 'file-row' },
             el('button', { class: 'linklike', type: 'button', onclick: () => item.type === 'directory' ? (current = [current, item.name].filter(Boolean).join('/'), load()) : openFile(item.name) }, `${item.type === 'directory' ? 'Folder' : 'File'}  ${item.name}`),
             el('span', { class: 'sub' }, item.type === 'file' ? formatSize(item.size) : 'Folder'),
-            el('button', { class: 'btn danger small', type: 'button', onclick: () => remove(item.name) }, 'Delete'));
+            readOnly ? null : el('button', { class: 'btn danger small', type: 'button', onclick: () => remove(item.name) }, 'Delete'));
           add(list, row);
         }
       } catch (error) { toast(error.message, 'bad'); }
@@ -48,7 +50,7 @@ export default {
     async function openFile(name) {
       try {
         opened = await api(`/servers/${serverId}/files/read?area=${area}&path=${encodeURIComponent([current, name].filter(Boolean).join('/'))}`);
-        editor.value = opened.content; editor.hidden = false; save.hidden = false;
+        editor.value = opened.content; editor.readOnly = readOnly; editor.hidden = false; save.hidden = readOnly;
       } catch (error) { toast(error.message, 'bad'); }
     }
 

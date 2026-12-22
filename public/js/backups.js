@@ -5,6 +5,7 @@ export default {
   id: 'backups', label: 'Backups',
   mount(root, ctx) {
     const serverId = ctx.server.id;
+    const canManage = ['owner','admin'].includes(ctx.role);
     const list = el('div', { class:'backup-list' });
     const note = el('p', { class:'sub' });
     const create = el('button', { class:'btn primary', type:'button', onclick:createNow }, 'Create backup now');
@@ -19,6 +20,8 @@ export default {
       el('label',{class:'setup-field'},el('span',{},'Frequency'),interval),
       el('label',{class:'setup-field'},el('span',{},'Retention (manual and pre-restore backups are never deleted automatically)'),retention),
       save,note);
+    create.hidden = !canManage;
+    schedule.hidden = !canManage;
     add(root, el('section',{class:'section'},el('h2',{},'World backups'),el('p',{class:'sub'},'Create a compressed snapshot of this server world, download it, or restore a previous snapshot.'),create),
       schedule, el('section',{class:'section'},el('h2',{},'Backup history'),list));
 
@@ -36,8 +39,8 @@ export default {
             el('div',{},el('strong',{},new Date(item.createdAt).toLocaleString()),el('p',{class:'sub'},`${formatSize(item.size)} · ${item.protected ? 'kept until you delete it · ' : ''}${item.name}`)),
             el('div',{class:'backup-actions'},
               el('a',{class:'btn small',href:`/api/servers/${serverId}/backups/${encodeURIComponent(item.name)}/download`},'Download'),
-              el('button',{class:'btn small',type:'button',onclick:()=>restore(item)},'Restore'),
-              el('button',{class:'btn danger small',type:'button',onclick:()=>remove(item)},'Delete')));
+              canManage ? el('button',{class:'btn small',type:'button',onclick:()=>restore(item)},'Restore') : null,
+              canManage ? el('button',{class:'btn danger small',type:'button',onclick:()=>remove(item)},'Delete') : null));
           list.append(row);
         }
       } catch(error) { toast(error.message,'bad'); }

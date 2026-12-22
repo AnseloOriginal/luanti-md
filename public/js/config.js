@@ -9,6 +9,7 @@ export default {
   label: 'Settings',
   mount(root, ctx) {
     const id = ctx.server.id;
+    const readOnly = ctx.role === 'viewer';
     let loaded = null; // { path, content, mtime, writable }
     let destroyed = false;
 
@@ -20,6 +21,8 @@ export default {
     const restartBtn = el('button', { class: 'btn', type: 'button', onclick: () => save(true) }, 'Save and restart');
     const revertBtn = el('button', { class: 'btn', type: 'button', onclick: revert }, 'Discard changes');
 
+    saveBtn.hidden = restartBtn.hidden = revertBtn.hidden = readOnly;
+    area.readOnly = readOnly;
     const isDirty = () => loaded && area.value !== loaded.content;
 
     function refreshState() {
