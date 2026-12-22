@@ -23,7 +23,7 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS users (
     username TEXT PRIMARY KEY, passwordHash TEXT NOT NULL,
     role TEXT NOT NULL DEFAULT 'admin', active INTEGER NOT NULL DEFAULT 1,
-    serverIds TEXT NOT NULL DEFAULT '[]', permissions TEXT NOT NULL DEFAULT 'null',
+    serverIds TEXT NOT NULL DEFAULT '[]', permissions TEXT NOT NULL DEFAULT '[]',
     updatedAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   );
   CREATE TABLE IF NOT EXISTS servers (
@@ -37,7 +37,7 @@ const userColumns = db.prepare('PRAGMA table_info(users)').all().map(column => c
 if (!userColumns.includes('role')) db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'admin'");
 if (!userColumns.includes('active')) db.exec('ALTER TABLE users ADD COLUMN active INTEGER NOT NULL DEFAULT 1');
 if (!userColumns.includes('serverIds')) db.exec("ALTER TABLE users ADD COLUMN serverIds TEXT NOT NULL DEFAULT '[]'");
-if (!userColumns.includes('permissions')) db.exec("ALTER TABLE users ADD COLUMN permissions TEXT NOT NULL DEFAULT 'null'");
+if (!userColumns.includes('permissions')) db.exec("ALTER TABLE users ADD COLUMN permissions TEXT NOT NULL DEFAULT '[]'");
 
 const serverColumns = db.prepare('PRAGMA table_info(servers)').all().map(column => column.name);
 if (!serverColumns.includes('modsDir')) db.exec('ALTER TABLE servers ADD COLUMN modsDir TEXT');
@@ -99,9 +99,9 @@ function userRow(row) {
   if (!row) return null;
   let serverIds = [];
   try { serverIds = JSON.parse(row.serverIds || '[]'); } catch {}
-  let permissions = null;
-  try { permissions = JSON.parse(row.permissions ?? 'null'); } catch {}
-  return { ...row, active: Boolean(row.active), serverIds: Array.isArray(serverIds) ? serverIds : [], permissions: Array.isArray(permissions) ? permissions : null };
+  let permissions = [];
+  try { permissions = JSON.parse(row.permissions || '[]'); } catch {}
+  return { ...row, active: Boolean(row.active), serverIds: Array.isArray(serverIds) ? serverIds : [], permissions: Array.isArray(permissions) ? permissions : [] };
 }
 export function getUserRecord(username) {
   return userRow(db.prepare('SELECT username,passwordHash,role,active,serverIds,permissions,updatedAt FROM users WHERE username=?').get(username));
@@ -114,7 +114,7 @@ export function saveUserRecord(username, passwordHash, options = {}) {
   const role = options.role || current?.role || 'admin';
   const active = options.active === undefined ? (current?.active ?? true) : Boolean(options.active);
   const serverIds = options.serverIds === undefined ? (current ? current.serverIds : ['*']) : options.serverIds;
-  const permissions = options.permissions === undefined ? (current?.permissions ?? null) : options.permissions;
+  const permissions = options.permissions === undefined ? (current?.permissions || []) : options.permissions;
   db.prepare(`INSERT INTO users(username,passwordHash,role,active,serverIds,permissions,updatedAt) VALUES(?,?,?,?,?,?,CURRENT_TIMESTAMP)
     ON CONFLICT(username) DO UPDATE SET passwordHash=excluded.passwordHash,role=excluded.role,
     active=excluded.active,serverIds=excluded.serverIds,permissions=excluded.permissions,updatedAt=CURRENT_TIMESTAMP`)
