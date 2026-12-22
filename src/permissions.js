@@ -37,10 +37,14 @@ const ROLE_PERMISSIONS = {
   viewer: ['servers.read','logs.read','players.read','config.read','files.read','backups.read','mods.read'],
 };
 
+export function permissionsForAccount(account) {
+  if (!account || account.active === false) return [];
+  if (account.role === 'owner') return ['*'];
+  return [...new Set([...(ROLE_PERMISSIONS[account.role] || []), ...(Array.isArray(account.permissions) ? account.permissions : [])])];
+}
+
 export function hasPermission(account, permission) {
-  if (!account || account.active === false) return false;
-  if (account.role === 'owner') return true;
-  const permissions = Array.isArray(account.permissions) ? account.permissions : (ROLE_PERMISSIONS[account.role] || []);
+  const permissions = permissionsForAccount(account);
   return permissions.includes('*') || permissions.includes(permission);
 }
 
