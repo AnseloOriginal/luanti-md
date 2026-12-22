@@ -81,7 +81,7 @@ function requiredPermission(method, pathname) {
   if (tail === 'logs' || tail === 'logs/stream') return 'logs.read';
   if (tail === 'players') return method === 'GET' ? 'players.read' : 'players.manage';
   if (tail.startsWith('players/') || tail === 'unban' || tail === 'say') return 'players.manage';
-  if (tail === 'config') return method === 'GET' ? 'config.read' : 'config.write';
+  if (tail === 'config' || tail === 'network') return method === 'GET' ? 'config.read' : 'config.write';
   if (tail === 'files' || tail.startsWith('files/')) {
     if (method === 'GET') return 'files.read';
     return 'files.write';
