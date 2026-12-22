@@ -1,3 +1,21 @@
+export const PERMISSION_LABELS = {
+  'servers.read': 'View servers and status',
+  'servers.manage': 'Register, edit and remove servers',
+  'service.control': 'Start, stop and restart servers',
+  'logs.read': 'View live logs',
+  'players.read': 'View player lists and details',
+  'players.manage': 'Kick, ban, unban and broadcast',
+  'config.read': 'View server configuration',
+  'config.write': 'Edit server configuration',
+  'files.read': 'Browse and read world files',
+  'files.write': 'Upload, edit and delete world files',
+  'backups.read': 'View and download backups',
+  'backups.manage': 'Create, restore, delete and schedule backups',
+  'mods.read': 'View installed mods and search ContentDB',
+  'mods.manage': 'Install, update and remove mods',
+  'world.manage': 'Import worlds into the world library',
+};
+
 export const ROLES = {
   owner: 'Owner',
   admin: 'Administrator',
@@ -18,9 +36,29 @@ const ROLE_PERMISSIONS = {
   viewer: ['servers.read','logs.read','players.read','config.read','files.read','backups.read','mods.read'],
 };
 
+const IMPLIED_PERMISSIONS = {
+  'servers.manage': ['servers.read'],
+  'service.control': ['servers.read'],
+  'players.manage': ['players.read'],
+  'config.write': ['config.read'],
+  'files.write': ['files.read'],
+  'backups.manage': ['backups.read'],
+  'mods.manage': ['mods.read'],
+  'world.manage': ['servers.read'],
+};
+
+export function permissionsForAccount(account) {
+  if (!account || account.active === false) return [];
+  if (account.role === 'owner') return ['*'];
+  const permissions = new Set([...(ROLE_PERMISSIONS[account.role] || []), ...(Array.isArray(account.permissions) ? account.permissions : [])]);
+  for (const [grant, implied] of Object.entries(IMPLIED_PERMISSIONS)) {
+    if (permissions.has(grant)) for (const permission of implied) permissions.add(permission);
+  }
+  return [...permissions];
+}
+
 export function hasPermission(account, permission) {
-  if (!account || account.active === false) return false;
-  const permissions = ROLE_PERMISSIONS[account.role] || [];
+  const permissions = permissionsForAccount(account);
   return permissions.includes('*') || permissions.includes(permission);
 }
 
@@ -61,7 +99,8 @@ function requiredPermission(method, pathname) {
 export function authorizeRequest(account, method, pathname) {
   const permission = requiredPermission(method, pathname);
   if (!permission) return { allowed: false, reason: 'This API endpoint is not available to dashboard accounts.' };
-  if (!hasPermission(account, permission)) return { allowed: false, reason: 'Your role does not have permission to perform this action.' };
+  if (['users.manage','tunnel.manage'].includes(permission) && account.role !== 'owner') return { allowed: false, reason: 'Only the Owner can perform this action.' };
+  if (!hasPermission(account, permission)) return { allowed: false, reason: 'Your account permissions do not allow this action.' };
 
   const serverMatch = pathname.match(/^\/api\/servers\/([^/]+)/);
   if (serverMatch && account.role !== 'owner' && account.serverIds?.[0] !== '*' &&

@@ -12,16 +12,15 @@ import contentdb from './contentdb.js';
 import users from './users.js';
 
 const TABS = [overview, players, logs, config, files, contentdb, backups, manage, tunnel];
-const ROLE_TABS = {
-  owner: TABS.map(tab => tab.id),
-  admin: ['overview','players','logs','config','files','contentdb','backups','manage'],
-  operator: ['overview','players','logs','backups'],
-  mod_manager: ['overview','logs','contentdb'],
-  viewer: ['overview','players','logs','config','files','contentdb','backups'],
+const TAB_PERMISSION = {
+  overview: 'servers.read', players: 'players.read', logs: 'logs.read',
+  config: 'config.read', files: 'files.read', contentdb: 'mods.read',
+  backups: 'backups.read', manage: 'servers.manage', tunnel: 'tunnel.manage',
 };
-const visibleTabs = () => TABS.filter(tab => (ROLE_TABS[S.role] || []).includes(tab.id));
+const can = permission => S.permissions.includes('*') || S.permissions.includes(permission);
+const visibleTabs = () => TABS.filter(tab => can(TAB_PERMISSION[tab.id]));
 const app = document.getElementById('app');
-const S = { role: null, servers: [], serverId: null, tabId: 'overview', status: null, view: null, ui: null, timer: null, fast: 0, pending: false };
+const S = { role: null, permissions: [], servers: [], serverId: null, tabId: 'overview', status: null, view: null, ui: null, timer: null, fast: 0, pending: false };
 setUnauthorizedHandler(() => showLogin());
 
 function showLogin(message) {
@@ -41,12 +40,12 @@ function showLogin(message) {
 }
 
 async function showApp() {
-  const { user, role } = await api('/session'); if (!user) return showLogin(); S.role = role; clear(app);
+  const { user, role, permissions } = await api('/session'); if (!user) return showLogin(); S.role = role; S.permissions = permissions || []; clear(app);
   const railList = el('ul',{class:'rail-list'});
   const rail = el('aside',{class:'rail'},el('div',{class:'brand'},el('span',{class:'brand-mark'}),'Luanti dashboard'),
     el('nav',{'aria-label':'Servers'},railList),
     el('div',{class:'rail-foot'},el('span',{class:'who'},user),
-      ['owner','admin'].includes(S.role) ? el('button',{class:'linklike',type:'button',onclick:()=>{location.hash='#/setup';}},'Add server') : null,
+      can('servers.manage') ? el('button',{class:'linklike',type:'button',onclick:()=>{location.hash='#/setup';}},'Add server') : null,
       S.role === 'owner' ? el('button',{class:'linklike',type:'button',onclick:()=>{location.hash='#/users';}},'User management') : null,
       el('button',{class:'linklike',type:'button',onclick:changePassword},'Change password'),
       el('button',{class:'linklike',type:'button',onclick:toggleTwoFactor},'Two-factor authentication'),
@@ -90,7 +89,7 @@ function route(){
     stopView();S.serverId=null;S.tabId=null;clear(S.ui.main);users.mount(S.ui.main).catch(error=>toast(error.message,'bad'));renderRail();return;
   }
   if(id==='setup'){
-    if(!['owner','admin'].includes(S.role)){location.hash = S.servers[0] ? '#/'+S.servers[0].id+'/overview' : '#/';return;}
+    if(!can('servers.manage')){location.hash = S.servers[0] ? '#/'+S.servers[0].id+'/overview' : '#/';return;}
     S.serverId=null;renderEmpty();return;
   }
   const target=S.servers.find(s=>s.id===id)||S.servers[0]||null;
@@ -136,7 +135,7 @@ function renderEmpty(){
       note.textContent=`Found ${d.worlds.length} world(s), ${d.configs.length} config(s), ${d.units.length} service(s), ${d.modDirs.length} mod directory(ies). Select a world below.`;
     }catch(e){note.textContent=e.message;}
   }},'Discover installation');
-  if(!['owner','admin'].includes(S.role)){
+  if(!can('servers.manage')){
     clear(S.ui.main).append(el('div',{class:'empty-state'},el('h1',{},'No Luanti servers assigned'),el('p',{class:'sub'},'Your dashboard account does not currently have access to any servers. Ask the Owner to assign a server to your account.')));renderRail();return;
   }
   clear(S.ui.main).append(el('div',{class:'empty-state'},title,desc,discover,discovered,form));renderRail();
@@ -150,7 +149,7 @@ function renderRail(){
 }
 function buildServerPage(server){
   stopView();const title=el('h1',{},server.name);const chip=el('span',{class:'chip state-unknown'},'Checking');const btns={};
-  for(const a of ['start','restart','stop'])btns[a]=el('button',{class:`btn ${a==='start'?'primary':''}`,type:'button',disabled:true,hidden:!['owner','admin','operator'].includes(S.role),onclick:()=>runAction(a)},a[0].toUpperCase()+a.slice(1));
+  for(const a of ['start','restart','stop'])btns[a]=el('button',{class:`btn ${a==='start'?'primary':''}`,type:'button',disabled:true,hidden:!can('service.control'),onclick:()=>runAction(a)},a[0].toUpperCase()+a.slice(1));
   const tabs=el('nav',{class:'tabs','aria-label':'Sections'});const panel=el('div',{id:'panel'});
   clear(S.ui.main).append(el('header',{class:'head'},el('div',{class:'head-title'},title,chip),el('div',{class:'controls'},btns.start,btns.restart,btns.stop)),tabs,panel);
   S.page={title,chip,btns,tabs,panel};refreshStatus();
@@ -160,7 +159,7 @@ function stopView(){if(S.view?.destroy)S.view.destroy();S.view=null;S.tabId=null
 function mountTab(tabId){
   if(S.view?.destroy)S.view.destroy();clear(S.page.panel);S.tabId=tabId;
   const tab=TABS.find(t=>t.id===tabId);const server=S.servers.find(s=>s.id===S.serverId);
-  S.view=tab.mount(S.page.panel,{server,role:S.role,getStatus:()=>S.status,refresh:refreshStatus,refreshServers,goto,hasTab:id=>visibleTabs().some(t=>t.id===id)});
+  S.view=tab.mount(S.page.panel,{server,role:S.role,permissions:S.permissions,getStatus:()=>S.status,refresh:refreshStatus,refreshServers,goto,hasTab:id=>visibleTabs().some(t=>t.id===id)});
 }
 function updateHeader(){
   const st=S.status;if(!st||!S.page)return;const state=st.service.state;S.page.chip.className=`chip state-${state}`;S.page.chip.textContent=stateText(state);

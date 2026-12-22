@@ -28,7 +28,7 @@ test('application boots, serves the UI, authenticates and protects management ro
   assert.equal(login.statusCode, 200);
   const cookie = login.headers['set-cookie'].split(';')[0];
   const session = await app.inject({ method:'GET', url:'/api/session', headers:{ cookie } });
-  assert.deepEqual(session.json(), { user:'admin', role:'owner', totp:false });
+  assert.deepEqual(session.json(), { user:'admin', role:'owner', permissions:['*'], totp:false });
 
   const denied = await app.inject({
     method:'POST', url:'/api/servers',
