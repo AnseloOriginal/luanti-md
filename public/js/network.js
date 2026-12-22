@@ -31,7 +31,7 @@ export default {
       el('h3', {}, 'Local Luanti UDP port'),
       field('Listening port', localPort, 'Luanti uses UDP. The default is 30000; use a different port for each server on this machine.'),
       el('h3', {}, 'Playit tunnel record'),
-      el('p', { class: 'sub' }, 'Create the tunnel in your Playit account first, choosing Custom UDP (available on the free plan). Point its local/origin address to 127.0.0.1 and its local port to the listening port above. Then record the public endpoint here.'),
+      el('p', { class: 'sub' }, 'Create the tunnel in your Playit account first, choosing Custom UDP (available on the free plan). Point its local/origin address to 127.0.0.1 and its local port to the listening port above. For discoverability, set the Luanti local port to the same number as the public port assigned by Playit, then use that same local port in the tunnel origin. Then record the public endpoint here.'),
       el('p', { class: 'notice' }, 'Playit Free includes 4 UDP ports and up to 2 agents. This dashboard does not require Premium, regional tunnels, custom domains or TCP. If you have used all four UDP ports, Playit will require you to free one or upgrade.'),
       field('Tunnel name', tunnelName),
       field('Public hostname', hostname, 'Copy the hostname from your Playit tunnel. Enter hostname only, without https:// or port.'),
@@ -67,7 +67,7 @@ export default {
         announce.checked = Boolean(data.announce);
         sendPlayers.checked = Boolean(data.announceSendPlayers);
         endpoint.textContent = data.endpoint
-          ? 'Player connection address: ' + data.endpoint + (data.portMatches ? ' · public and local ports match' : ' · public/local port mismatch')
+          ? 'Player connection address: ' + data.endpoint + (data.publicIp ? ' · Public IP: ' + data.publicIp : '') + (data.portMatches ? ' · public and local ports match' : ' · public/local port mismatch')
           : 'No public endpoint recorded yet.';
         if (!data.configFile) note.textContent = 'This server has no Luanti configuration file configured. Add its config file in Server Settings before saving network settings.';
         else note.textContent = 'Configuration file: ' + data.configFile;
