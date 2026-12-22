@@ -10,13 +10,22 @@ function validHost(value) {
 }
 
 export default async function networkingRoutes(app) {
-  app.get('/api/networking', async () => ({
-    tunnels: getPlayitTunnels(),
-    servers: getServers().map(server => {
-      const network = getServerNetwork(server.id);
-      return { id: server.id, name: server.name, localPort: network.localPort, announce: network.announce };
-    }),
-  }));
+  app.get('/api/networking', async req => {
+    const allServers = getServers();
+    const visibleServers = req.account?.role === 'owner' || req.account?.serverIds?.[0] === '*'
+      ? allServers
+      : allServers.filter(server => req.account?.serverIds?.includes(server.id));
+    const visibleIds = new Set(visibleServers.map(server => server.id));
+    return {
+      tunnels: getPlayitTunnels().map(tunnel => visibleIds.has(tunnel.serverId) || !tunnel.serverId
+        ? tunnel
+        : { ...tunnel, serverId:null, serverName:'Assigned to another world' }),
+      servers: visibleServers.map(server => {
+        const network = getServerNetwork(server.id);
+        return { id:server.id, name:server.name, localPort:network.localPort, announce:network.announce };
+      }),
+    };
+  });
 
   app.put('/api/networking', async (req, reply) => {
     if (req.account?.role !== 'owner') return reply.code(403).send({ error: 'Only the Owner can manage the shared Playit tunnel pool.' });
