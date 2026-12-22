@@ -5,7 +5,7 @@ export default {
   id: 'files', label: 'Files',
   mount(root, ctx) {
     const serverId = ctx.server.id;
-    const readOnly = ctx.role === 'viewer';
+    const readOnly = !(ctx.permissions || []).includes('files.write');
     let current = '', opened = null, area = 'world';
     const crumb = el('div', { class: 'sub' });
     const list = el('div', { class: 'file-list' });
