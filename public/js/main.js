@@ -10,12 +10,13 @@ import tunnel from './tunnel.js';
 import backups from './backups.js';
 import contentdb from './contentdb.js';
 import users from './users.js';
+import playit from './playit.js';
 
-const TABS = [overview, players, logs, config, files, contentdb, backups, manage, tunnel];
+const TABS = [overview, players, logs, config, files, contentdb, backups, manage, playit, tunnel];
 const TAB_PERMISSION = {
   overview: 'servers.read', players: 'players.read', logs: 'logs.read',
   config: 'config.read', files: 'files.read', contentdb: 'mods.read',
-  backups: 'backups.read', manage: 'servers.manage', tunnel: 'tunnel.manage',
+  backups: 'backups.read', manage: 'servers.manage', playit: 'tunnel.read', tunnel: 'tunnel.manage',
 };
 const can = permission => S.permissions.includes('*') || S.permissions.includes(permission);
 const visibleTabs = () => TABS.filter(tab => can(TAB_PERMISSION[tab.id]));
