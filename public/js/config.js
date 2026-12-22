@@ -9,7 +9,7 @@ export default {
   label: 'Settings',
   mount(root, ctx) {
     const id = ctx.server.id;
-    const readOnly = ctx.role === 'viewer';
+    const readOnly = !(ctx.permissions || []).includes('config.write');
     let loaded = null; // { path, content, mtime, writable }
     let destroyed = false;
 
