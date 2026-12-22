@@ -100,3 +100,24 @@ See \`deploy/luanti-dashboard.service\`. The service account should have least-p
 ## Not yet implemented
 
 Resource monitoring and dashboard self-update/rollback. Scheduled backups and world restore are implemented; online backups are best-effort snapshots and may not be transactionally consistent while Luanti is writing to its database. These require separate tested stages; they are not implied by the current setup wizard.
+
+
+## Dashboard self-updater (Ubuntu deployment)
+
+The dashboard includes an Owner-only **Updates** page. The one-time host setup installs a separate root-owned systemd updater; the dashboard process can only request that fixed unit through sudo. The updater fetches `main`, creates a timestamped backup of `/var/lib/luanti-md/dashboard.sqlite` and `encryption.key`, installs production dependencies, restarts `luanti-dashboard.service`, and checks `http://127.0.0.1:8080/api/session`. If the health check fails, it restores the previous Git commit and data backup.
+
+The updater is deliberately scoped to the dashboard. It does not stop or restart Luanti world services or the Playit agent. Backups are retained under `/var/backups/luanti-dashboard/`; copy them off-host periodically.
+
+For the current Ubuntu installation (`ansel`, `/opt/luanti/luanti-md`):
+
+```bash
+cd /opt/luanti/luanti-md
+sudo install -o root -g root -m 755 deploy/update-dashboard.sh /usr/local/sbin/luanti-dashboard-updater
+sudo install -o root -g root -m 644 deploy/luanti-dashboard-updater.service /etc/systemd/system/luanti-dashboard-updater.service
+sudo install -o root -g root -m 440 deploy/sudoers-updater.example /etc/sudoers.d/luanti-dashboard-updater
+sudo visudo -cf /etc/sudoers.d/luanti-dashboard-updater
+sudo systemctl daemon-reload
+sudo systemctl start luanti-dashboard-updater.service --no-block
+```
+
+The final command above is an optional one-time smoke test; it runs the updater immediately and may update the checkout to the latest `main`. The dashboard's **Updates** page becomes usable after the unit and sudoers rule are installed. The dashboard account must remain `ansel`, the checkout `/opt/luanti/luanti-md`, and the data directory `/var/lib/luanti-md`; adjust the constants in the updater script and unit together if the host layout changes. Review `journalctl -u luanti-dashboard-updater.service` for update and rollback logs.

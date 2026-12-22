@@ -1,0 +1,18 @@
+[Unit]
+Description=Luanti dashboard self-updater
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/local/sbin/luanti-dashboard-updater
+TimeoutStartSec=15min
+# The updater needs to manage the dashboard service, app checkout and backup directory.
+# Luanti world services and the Playit agent are never targets of this unit.
+NoNewPrivileges=false
+PrivateTmp=true
+ProtectHome=read-only
+
+[Install]
+WantedBy=multi-user.target

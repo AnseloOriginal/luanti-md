@@ -1,0 +1,3 @@
+# Install as /etc/sudoers.d/luanti-dashboard-updater using visudo.
+# This permits the dashboard account to start only the dedicated updater unit.
+ansel ALL=(root) NOPASSWD: /usr/bin/systemctl start --no-block luanti-dashboard-updater.service
