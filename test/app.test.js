@@ -127,5 +127,5 @@ test('application boots, serves the UI, authenticates and protects management ro
 
 test.after(async () => {
   await app.close();
-  fs.rmSync(data, { recursive:true, force:true });
+  fs.rmSync(data, { recursive:true, force:true, maxRetries:10, retryDelay:50 });
 });
