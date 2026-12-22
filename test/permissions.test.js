@@ -51,6 +51,7 @@ test('owner has full access and inactive accounts have none', () => {
 test('custom permissions extend role defaults without granting owner-only actions', () => {
   const customViewer = { ...account('viewer'), permissions: ['config.write','mods.manage'] };
   assert.equal(authorizeRequest(customViewer, 'PUT', '/api/servers/world/config').allowed, true);
+  assert.equal(authorizeRequest({ ...account('operator'), permissions: ['files.write'] }, 'GET', '/api/servers/world/files').allowed, true);
   assert.equal(authorizeRequest(customViewer, 'POST', '/api/servers/world/contentdb/install').allowed, true);
   assert.equal(authorizeRequest(customViewer, 'PUT', '/api/servers/world/files/write').allowed, false);
   assert.equal(authorizeRequest({ ...customViewer, permissions: ['users.manage','tunnel.manage'] }, 'POST', '/api/users').allowed, false);
