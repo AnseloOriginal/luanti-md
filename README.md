@@ -15,7 +15,7 @@ A lightweight web dashboard for managing Luanti servers on Linux. It runs on the
 - ContentDB mod search and installation, including recursive hard-dependency resolution and staged multi-package installation
 - ContentDB release tracking in each installed mod's \`mod.conf\`, update checks and safe single-mod updates with rollback protection
 - Mod removal with hard-dependent checks; removed mod folders are retained in a hidden recovery directory inside the configured mods directory
-- Hashed administrator passwords and encrypted TOTP secrets stored in SQLite, rate limiting, CSRF header checks, HttpOnly sessions and audit log
+- Hashed account passwords and encrypted per-account TOTP secrets stored in SQLite, rate limiting, CSRF header checks, HttpOnly sessions and audit log
 
 ## Requirements
 
@@ -39,6 +39,22 @@ On first launch, a random admin password is printed once in the application log.
 Sign in, select **Discover installation**, and choose a detected world. If discovery cannot find it, enter the absolute world directory manually. A valid Luanti world contains \`world.mt\`. The server registry is stored in \`data/dashboard.sqlite\`; you do not need to edit JSON configuration files.
 
 Legacy \`data/servers.json\` is imported automatically if the SQLite registry is empty, then renamed to \`servers.json.migrated\`. Existing \`users.json\` credentials are also migrated and the old file is renamed to \`users.json.migrated\`. Keep backups until you confirm the migration.
+
+## Dashboard accounts and permissions
+
+The first account is created as **Owner**. On an existing installation with accounts but no role metadata, the existing `admin` account (or the first existing account if there is no `admin`) is promoted to Owner automatically. Existing passwords and authenticator records are preserved.
+
+Open **User management** from the account menu while signed in as Owner. Create separate accounts, set an initial password, choose a role, and assign either all servers or specific server IDs. Accounts can be disabled, have their password reset, or be deleted. Disabling an account, changing its role or server scope, and resetting its password invalidates its active sessions. Each account can configure its own two-factor authentication.
+
+| Role | Access |
+| --- | --- |
+| Owner | All servers, all dashboard functions, and account management |
+| Administrator | Server registration/settings, service control, players, configuration, files, backups and mod management; cannot manage accounts or Cloudflare tunnel credentials |
+| Operator | View server status/logs and players; kick, ban, unban, broadcast, start, stop and restart; view backups |
+| Mod Manager | View servers/logs and installed mods; install, update and remove mods through ContentDB |
+| Viewer | Read-only server status, logs, players, configuration, files and backups |
+
+Server scopes are checked by the backend on every server-specific API request. The server list also hides servers outside the account's scope. UI visibility is not used as an authorization boundary. Only an Owner can create or manage dashboard accounts and assign the Owner role. The last active Owner cannot be disabled, demoted or deleted, and an account cannot delete or demote itself.
 
 ## ContentDB and mod management
 
