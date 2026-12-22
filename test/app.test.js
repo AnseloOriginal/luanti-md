@@ -28,7 +28,7 @@ test('application boots, serves the UI, authenticates and protects management ro
   assert.equal(login.statusCode, 200);
   const cookie = login.headers['set-cookie'].split(';')[0];
   const session = await app.inject({ method:'GET', url:'/api/session', headers:{ cookie } });
-  assert.deepEqual(session.json(), { user:'admin', totp:false });
+  assert.deepEqual(session.json(), { user:'admin', role:'owner', totp:false });
 
   const denied = await app.inject({
     method:'POST', url:'/api/servers',
@@ -49,6 +49,28 @@ test('application boots, serves the UI, authenticates and protects management ro
   const list = await app.inject({ method:'GET', url:'/api/servers', headers:{ cookie } });
   assert.equal(list.statusCode, 200);
   assert.equal(list.json().servers[0].id, 'survival');
+
+  const createdUser = await app.inject({
+    method:'POST', url:'/api/users', headers:{ cookie, 'x-requested-with':'ldm' },
+    payload:{ username:'helper', password:'helper-password-123', role:'viewer', serverIds:['survival'] },
+  });
+  assert.equal(createdUser.statusCode, 200, createdUser.body);
+  assert.equal(createdUser.json().user.role, 'viewer');
+  const helperLogin = await app.inject({
+    method:'POST', url:'/api/login', headers:{ 'x-requested-with':'ldm' },
+    payload:{ username:'helper', password:'helper-password-123' },
+  });
+  assert.equal(helperLogin.statusCode, 200);
+  const helperCookie = helperLogin.headers['set-cookie'].split(';')[0];
+  assert.equal((await app.inject({ method:'GET', url:'/api/servers/survival/settings', headers:{ cookie:helperCookie } })).statusCode, 200);
+  assert.equal((await app.inject({ method:'POST', url:'/api/servers', headers:{ cookie:helperCookie, 'x-requested-with':'ldm' }, payload:{} })).statusCode, 403);
+  assert.equal((await app.inject({ method:'GET', url:'/api/tunnel/status', headers:{ cookie:helperCookie } })).statusCode, 403);
+  const disabled = await app.inject({
+    method:'PUT', url:'/api/users/helper', headers:{ cookie, 'x-requested-with':'ldm' },
+    payload:{ active:false },
+  });
+  assert.equal(disabled.statusCode, 200, disabled.body);
+  assert.equal((await app.inject({ method:'GET', url:'/api/servers', headers:{ cookie:helperCookie } })).statusCode, 401);
 
   const traversal = await app.inject({ method:'GET', url:'/api/servers/survival/files?area=world&path=..%2F..', headers:{ cookie } });
   assert.ok(traversal.statusCode >= 400 && traversal.statusCode < 500);
