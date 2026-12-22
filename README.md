@@ -112,7 +112,7 @@ For the current Ubuntu installation (`ansel`, `/opt/luanti/luanti-md`):
 
 ```bash
 cd /opt/luanti/luanti-md
-sudo install -o root -g root -m 755 deploy/update-dashboard.sh /opt/luanti/luanti-md/deploy/update-dashboard.sh
+sudo install -o root -g root -m 755 deploy/update-dashboard.sh /usr/local/sbin/luanti-dashboard-updater
 sudo install -o root -g root -m 644 deploy/luanti-dashboard-updater.service /etc/systemd/system/luanti-dashboard-updater.service
 sudo install -o root -g root -m 440 deploy/sudoers-updater.example /etc/sudoers.d/luanti-dashboard-updater
 sudo visudo -cf /etc/sudoers.d/luanti-dashboard-updater
