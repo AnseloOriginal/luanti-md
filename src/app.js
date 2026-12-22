@@ -14,6 +14,7 @@ import backupRoutes from './routes/backups.js';
 import worldImportRoutes from './routes/world-import.js';
 import contentDbRoutes from './routes/contentdb.js';
 import userRoutes from './routes/users.js';
+import playitRoutes from './routes/playit.js';
 
 export async function buildApp(options = {}) {
   const app = Fastify({
@@ -42,6 +43,7 @@ export async function buildApp(options = {}) {
   await app.register(contentDbRoutes);
   await app.register(tunnelRoutes);
   await app.register(userRoutes);
+  await app.register(playitRoutes);
   await app.register(fastifyStatic, { root: path.join(ROOT, 'public') });
 
   const firstPassword = ensureAdmin();
