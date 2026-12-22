@@ -1,4 +1,4 @@
-import { getServers, getUserRecord, getUserRecords, updateUserRecord, deleteUserRecord } from '../config.js';
+import { getServers, getUserRecord, getUserRecords, updateUserRecord, deleteUserRecord, getTotpRecord } from '../config.js';
 import { setPassword, invalidateUserSessions } from '../auth.js';
 import { ROLES } from '../permissions.js';
 import { audit } from '../audit.js';
@@ -7,7 +7,7 @@ const USER_RE = /^[A-Za-z0-9_.-]{2,32}$/;
 const validRoles = new Set(Object.keys(ROLES));
 const publicUser = user => ({
   username: user.username, role: user.role, active: user.active,
-  serverIds: user.serverIds, totp: false, updatedAt: user.updatedAt,
+  serverIds: user.serverIds, totp: Boolean(getTotpRecord(user.username)?.enabled), updatedAt: user.updatedAt,
 });
 
 function validateScope(serverIds) {
