@@ -16,7 +16,10 @@ export default async function serversRoutes(app) {
   app.get('/api/servers', async (req, reply) => {
     let servers;
     try {
-      servers = getServers();
+      const allServers = getServers();
+      servers = req.account?.role === 'owner' || req.account?.serverIds?.[0] === '*'
+        ? allServers
+        : allServers.filter(server => req.account?.serverIds?.includes(server.id));
     } catch (e) {
       return reply.code(500).send({ error: `server registry: ${e.message}` });
     }
