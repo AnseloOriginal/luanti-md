@@ -49,8 +49,9 @@ export default async function networkingRoutes(app) {
         if (assigned.has(serverId)) return reply.code(409).send({ error: 'A world can only be assigned to one Playit tunnel.' });
         assigned.add(serverId);
         const current = getServerNetwork(serverId);
-        if (current.announce && (publicPort !== current.localPort || !publicHostname || net.isIP(publicHostname))) {
-          return reply.code(409).send({ error: 'Disable public listing for ' + serverById.get(serverId).name + ' before assigning a tunnel whose public endpoint does not match its local Luanti port.' });
+        if (current.announce && (publicPort !== current.localPort || !publicHostname || net.isIP(publicHostname) ||
+            current.publicHostname !== publicHostname || current.publicPort !== publicPort)) {
+          return reply.code(409).send({ error: 'Disable public listing for ' + serverById.get(serverId).name + ' before changing its announced public endpoint.' });
         }
       }
       normalized.push({ slot, name, publicHostname, publicIp, publicPort, configured, serverId });
@@ -68,6 +69,7 @@ export default async function networkingRoutes(app) {
           publicIp: next.publicIp, publicPort: next.publicPort, tunnelConfigured: true,
         });
       } else if (previousByServer.has(server.id)) {
+        if (current.announce) return reply.code(409).send({ error: 'Disable public listing for ' + server.name + ' before unassigning its Playit tunnel.' });
         saveServerNetwork(server.id, {
           ...current, tunnelName: null, publicHostname: null, publicIp: null,
           publicPort: null, tunnelConfigured: false, announce: false, announceSendPlayers: false,
