@@ -50,7 +50,7 @@ export default {
       el('h2', {}, 'Networking'),
       el('p', { class: 'sub' }, 'Manage this server’s UDP port, Playit endpoint record and public listing settings. The Playit agent itself is shared and is never stopped when this server stops.'),
       note, form,
-      el('p', { class: 'sub' }, 'Need to create or edit a tunnel? Open the <a href="https://playit.gg/account/tunnels" target="_blank" rel="noopener noreferrer">Playit tunnels dashboard</a>.'),
+      el('p', { class: 'sub' }, 'Need to create or edit a tunnel? Open ', el('a', { href: 'https://playit.gg/account/tunnels', target: '_blank', rel: 'noopener noreferrer' }, 'the Playit tunnels dashboard'), '.');
     );
 
     async function load() {
