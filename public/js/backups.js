@@ -5,7 +5,7 @@ export default {
   id: 'backups', label: 'Backups',
   mount(root, ctx) {
     const serverId = ctx.server.id;
-    const canManage = ['owner','admin'].includes(ctx.role);
+    const canManage = (ctx.permissions || []).includes('backups.manage');
     const list = el('div', { class:'backup-list' });
     const note = el('p', { class:'sub' });
     const create = el('button', { class:'btn primary', type:'button', onclick:createNow }, 'Create backup now');
