@@ -158,7 +158,7 @@ export default {
             el('th', { scope: 'row' }, b.name || b.ip),
             el('td', {}, `Old IP ban${b.ip ? ` (${b.ip})` : ''}`),
             el('td', {}, ''),
-            el('td', { class: 'row-actions' }, el('button', { class: 'btn small', type: 'button', onclick: () => unban(b) }, 'Unban')),
+            el('td', { class: 'row-actions' }, readOnly ? null : el('button', { class: 'btn small', type: 'button', onclick: () => unban(b) }, 'Unban')),
           ),
         ),
       ];
