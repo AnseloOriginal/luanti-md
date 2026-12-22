@@ -36,10 +36,25 @@ const ROLE_PERMISSIONS = {
   viewer: ['servers.read','logs.read','players.read','config.read','files.read','backups.read','mods.read'],
 };
 
+const IMPLIED_PERMISSIONS = {
+  'servers.manage': ['servers.read'],
+  'service.control': ['servers.read'],
+  'players.manage': ['players.read'],
+  'config.write': ['config.read'],
+  'files.write': ['files.read'],
+  'backups.manage': ['backups.read'],
+  'mods.manage': ['mods.read'],
+  'world.manage': ['servers.read'],
+};
+
 export function permissionsForAccount(account) {
   if (!account || account.active === false) return [];
   if (account.role === 'owner') return ['*'];
-  return [...new Set([...(ROLE_PERMISSIONS[account.role] || []), ...(Array.isArray(account.permissions) ? account.permissions : [])])];
+  const permissions = new Set([...(ROLE_PERMISSIONS[account.role] || []), ...(Array.isArray(account.permissions) ? account.permissions : [])]);
+  for (const [grant, implied] of Object.entries(IMPLIED_PERMISSIONS)) {
+    if (permissions.has(grant)) for (const permission of implied) permissions.add(permission);
+  }
+  return [...permissions];
 }
 
 export function hasPermission(account, permission) {
