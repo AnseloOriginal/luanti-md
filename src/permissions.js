@@ -66,7 +66,7 @@ function requiredPermission(method, pathname) {
   if (pathname === '/api/session' || pathname === '/api/login' || pathname === '/api/logout' || pathname === '/api/password' ||
       pathname.startsWith('/api/2fa/')) return null;
   if (pathname === '/api/users' || pathname.startsWith('/api/users/')) return 'users.manage';
-  if (pathname === '/api/tunnel/status') return 'tunnel.read';
+  if (pathname === '/api/tunnel/status' || pathname === '/api/playit/status') return 'tunnel.read';
   if (pathname.startsWith('/api/tunnel/')) return 'tunnel.manage';
   if (pathname === '/api/tunnel') return method === 'GET' ? 'tunnel.read' : 'tunnel.manage';
   if (pathname === '/api/setup/discover') return 'servers.manage';
