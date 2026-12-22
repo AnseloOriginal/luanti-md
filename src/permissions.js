@@ -37,7 +37,8 @@ function requiredPermission(method, pathname) {
   const match = pathname.match(/^\/api\/servers\/([^/]+)(?:\/(.*))?$/);
   if (!match) return null;
   const tail = match[2] || '';
-  if (!tail || tail === 'status' || tail === 'settings') return method === 'GET' ? 'servers.read' : 'servers.manage';
+  if (!tail || tail === 'status') return method === 'GET' ? 'servers.read' : 'servers.manage';
+  if (tail === 'settings') return 'servers.manage';
   if (tail === 'action') return 'service.control';
   if (tail === 'logs' || tail === 'logs/stream') return 'logs.read';
   if (tail === 'players') return method === 'GET' ? 'players.read' : 'players.manage';
