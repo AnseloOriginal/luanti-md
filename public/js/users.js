@@ -19,22 +19,16 @@ function scopeControls(servers, selected = ['*'], disabled = false) {
     setRole: role => { const owner = role === 'owner'; all.checked = owner; all.disabled = disabled || owner; items.forEach(item => { item.input.disabled = disabled || owner || all.checked; if (owner) item.input.checked = true; }); },
   };
 }
-function permissionControls(permissionMap, selected = null, role = null) {
-  const defaults = el('input', { type: 'checkbox', checked: selected === null });
+function permissionControls(permissionMap, selected = [], role = null) {
   const items = Object.entries(permissionMap).map(([id, label]) => {
-    const input = el('input', { type: 'checkbox', checked: Array.isArray(selected) && selected.includes(id) });
+    const input = el('input', { type: 'checkbox', checked: Array.isArray(selected) && selected.includes(id), disabled: role === 'owner' });
     return { id, input, label: el('label', { class: 'check' }, input, label) };
   });
-  const options = el('div', { class: 'scope-picker' }, ...items.map(item => item.label));
-  const update = () => { options.hidden = defaults.checked || role === 'owner'; };
-  defaults.addEventListener('change', update);
-  const node = el('div', { class: 'permission-picker' },
-    el('label', { class: 'check' }, defaults, 'Use role defaults'),
-    options);
+  const node = el('div', { class: 'scope-picker' }, ...items.map(item => item.label));
   return {
     node,
-    value: () => defaults.checked || role === 'owner' ? null : items.filter(item => item.input.checked).map(item => item.id),
-    setRole: nextRole => { role = nextRole; if (role === 'owner') defaults.checked = true; defaults.disabled = role === 'owner'; update(); },
+    value: () => role === 'owner' ? [] : items.filter(item => item.input.checked).map(item => item.id),
+    setRole: nextRole => { role = nextRole; items.forEach(item => { item.input.disabled = role === 'owner'; if (role === 'owner') item.input.checked = false; }); },
   };
 }
 function roleSelect(roles, selected) {
@@ -50,18 +44,18 @@ export default {
     const data = await api('/users');
     const { users, roles, servers, permissions } = data;
     add(root, el('h1', {}, 'Dashboard users'),
-      el('p', { class: 'sub' }, 'Create individual logins, assign a role, and restrict each account to selected Luanti servers. Permissions are enforced by the server API, not just hidden in the interface.'));
+      el('p', { class: 'sub' }, 'Create individual logins, assign a role, and restrict each account to selected Luanti servers. You can add permissions beyond the role defaults; account management and tunnel administration remain Owner-only.'));
 
     const createNote = el('p', { class: 'sub' });
     const username = el('input', { class: 'field', required: true, minlength: 2, maxlength: 32, autocomplete: 'off' });
     const password = el('input', { class: 'field', type: 'password', required: true, minlength: 10, autocomplete: 'new-password' });
     const role = roleSelect(roles, 'viewer');
     const scope = scopeControls(servers, []);
-    const permissionSet = permissionControls(permissions, null, role.value);
+    const permissionSet = permissionControls(permissions, [], role.value);
     role.addEventListener('change', () => { scope.setRole(role.value); permissionSet.setRole(role.value); });
     const createForm = el('form', { class: 'setup-card user-create' },
       field('Username', username), field('Initial password (10 characters minimum)', password),
-      field('Role', role), field('Server access', scope.node), field('Permissions', permissionSet.node),
+      field('Role', role), field('Server access', scope.node), field('Additional permissions', permissionSet.node),
       el('button', { class: 'btn primary', type: 'submit' }, 'Create account'), createNote);
     createForm.addEventListener('submit', async event => {
       event.preventDefault();
@@ -113,7 +107,7 @@ export default {
         add(list, el('article', { class: 'user-card' },
           el('header', { class: 'user-card-head' }, el('strong', {}, account.username), el('span', { class: 'sub' }, account.active ? 'Active' : 'Disabled')),
           field('Role', roleInput), field('Account enabled', active),
-          field('Server scope', scopes.node), field('Permissions', permissionSet.node),
+          field('Server scope', scopes.node), field('Additional permissions', permissionSet.node),
           el('div', { class: 'user-actions' }, save, reset, remove)));
       }
     }
