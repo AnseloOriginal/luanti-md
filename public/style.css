@@ -215,3 +215,5 @@ button.slot:hover { background: #3a6bcb; }
 .tunnel-slot .check-row input { margin-top:5px; }
 .actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; }
 @media(max-width:850px) { .tunnel-pool { grid-template-columns:1fr; } }
+
+.tunnel-pool > .tunnel-slot { margin-top:0; }
