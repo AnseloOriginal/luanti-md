@@ -110,7 +110,7 @@ export function saveUserRecord(username, passwordHash, options = {}) {
   const current = getUserRecord(username);
   const role = options.role || current?.role || 'admin';
   const active = options.active === undefined ? (current?.active ?? true) : Boolean(options.active);
-  const serverIds = options.serverIds === undefined ? (current?.serverIds || []) : options.serverIds;
+  const serverIds = options.serverIds === undefined ? (current ? current.serverIds : ['*']) : options.serverIds;
   db.prepare(`INSERT INTO users(username,passwordHash,role,active,serverIds,updatedAt) VALUES(?,?,?,?,?,CURRENT_TIMESTAMP)
     ON CONFLICT(username) DO UPDATE SET passwordHash=excluded.passwordHash,role=excluded.role,
     active=excluded.active,serverIds=excluded.serverIds,updatedAt=CURRENT_TIMESTAMP`)
