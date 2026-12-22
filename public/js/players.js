@@ -17,7 +17,7 @@ export default {
   label: 'Players',
   mount(root, ctx) {
     const id = ctx.server.id;
-    const readOnly = ctx.role === 'viewer';
+    const readOnly = !(ctx.permissions || []).includes('players.manage');
     let data = null;
     let timer = null;
     let search = '';
