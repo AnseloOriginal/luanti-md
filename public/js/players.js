@@ -17,6 +17,7 @@ export default {
   label: 'Players',
   mount(root, ctx) {
     const id = ctx.server.id;
+    const readOnly = ctx.role === 'viewer';
     let data = null;
     let timer = null;
     let search = '';
@@ -77,6 +78,8 @@ export default {
       el('button', { class: 'btn primary', type: 'submit' }, 'Send message'),
     );
 
+    sayForm.hidden = readOnly;
+
     const searchInput = el('input', { class: 'field search', type: 'search', placeholder: 'Search players', 'aria-label': 'Search all players' });
     const registeredBox = el('div');
     searchInput.addEventListener('input', () => {
@@ -106,7 +109,7 @@ export default {
             { class: 'row-actions' },
             banned.has(p.name.toLowerCase())
               ? el('span', { class: 'sub' }, 'Banned')
-              : data.live
+              : !readOnly && data.live
                 ? el('button', { class: 'btn small danger', type: 'button', onclick: () => ban(p) }, 'Ban')
                 : null,
           ),
@@ -133,7 +136,7 @@ export default {
           el('td', {}, typeof p.rtt === 'number' ? `${Math.round(p.rtt * 1000)} ms` : ''),
           el('td', {}, typeof p.connected === 'number' ? formatDuration(Math.round(p.connected)) : ''),
           el('td', {}, p.address || ''),
-          el('td', { class: 'row-actions' }, el('button', { class: 'btn small', type: 'button', onclick: () => kick(p) }, 'Kick'), el('button', { class: 'btn small danger', type: 'button', onclick: () => ban(p) }, 'Ban')),
+          el('td', { class: 'row-actions' }, readOnly ? null : el('button', { class: 'btn small', type: 'button', onclick: () => kick(p) }, 'Kick'), readOnly ? null : el('button', { class: 'btn small danger', type: 'button', onclick: () => ban(p) }, 'Ban')),
         ),
       );
 
@@ -145,7 +148,7 @@ export default {
             el('th', { scope: 'row' }, b.name),
             el('td', {}, b.reason || 'No reason given'),
             el('td', {}, b.time ? timeAgo(new Date(b.time * 1000).toISOString()) : ''),
-            el('td', { class: 'row-actions' }, el('button', { class: 'btn small', type: 'button', onclick: () => unban(b) }, 'Unban')),
+            el('td', { class: 'row-actions' }, readOnly ? null : el('button', { class: 'btn small', type: 'button', onclick: () => unban(b) }, 'Unban')),
           ),
         ),
         ...data.bans.map((b) =>
