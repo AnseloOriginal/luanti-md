@@ -87,6 +87,10 @@ async function changePassword(){
 function route(){
   const [,id,tab]=location.hash.split('/');
   if (id === 'networking' || id === 'playit') {
+    if (!can('tunnel.read')) {
+      location.hash = S.servers[0] ? '#/' + S.servers[0].id + '/overview' : '#/setup';
+      return;
+    }
     stopView(); S.page = null; S.serverId = null; S.tabId = id;
     clear(S.ui.main);
     const title = id === 'networking' ? 'Networking' : 'Playit';
