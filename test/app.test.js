@@ -62,7 +62,11 @@ test('application boots, serves the UI, authenticates and protects management ro
   });
   assert.equal(helperLogin.statusCode, 200);
   const helperCookie = helperLogin.headers['set-cookie'].split(';')[0];
-  assert.equal((await app.inject({ method:'GET', url:'/api/servers/survival/settings', headers:{ cookie:helperCookie } })).statusCode, 200);
+  assert.equal((await app.inject({ method:'GET', url:'/api/servers/survival/status', headers:{ cookie:helperCookie } })).statusCode, 200);
+  assert.equal((await app.inject({ method:'GET', url:'/api/servers/survival/settings', headers:{ cookie:helperCookie } })).statusCode, 403);
+  assert.equal((await app.inject({ method:'GET', url:'/api/servers/out-of-scope/status', headers:{ cookie:helperCookie } })).statusCode, 403);
+  const helperServers = await app.inject({ method:'GET', url:'/api/servers', headers:{ cookie:helperCookie } });
+  assert.deepEqual(helperServers.json().servers.map(server => server.id), ['survival']);
   assert.equal((await app.inject({ method:'POST', url:'/api/servers', headers:{ cookie:helperCookie, 'x-requested-with':'ldm' }, payload:{} })).statusCode, 403);
   assert.equal((await app.inject({ method:'GET', url:'/api/tunnel/status', headers:{ cookie:helperCookie } })).statusCode, 403);
   const disabled = await app.inject({
