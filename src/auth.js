@@ -118,6 +118,10 @@ export async function registerAuth(app) {
     if (url !== '/api/logout' && url !== '/api/password' && !url.startsWith('/api/2fa/')) {
       const access = authorizeRequest(account, req.method, url);
       if (!access.allowed) return reply.code(403).send({ error: access.reason });
+      if (url === '/api/servers' && req.method === 'POST' && account.role !== 'owner' &&
+          account.serverIds?.[0] !== '*' && !account.serverIds?.includes(String(req.body?.id || ''))) {
+        return reply.code(403).send({ error: 'You cannot register or edit a server outside your assigned scope.' });
+      }
     }
   });
   app.get('/api/session', async req => {
