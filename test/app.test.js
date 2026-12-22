@@ -87,6 +87,12 @@ test('application boots, serves the UI, authenticates and protects management ro
   assert.equal(helperLogin.statusCode, 200);
   const helperCookie = helperLogin.headers['set-cookie'].split(';')[0];
   assert.equal((await app.inject({ method:'GET', url:'/api/servers/survival/status', headers:{ cookie:helperCookie } })).statusCode, 200);
+  assert.equal((await app.inject({ method:'GET', url:'/api/servers/survival/network', headers:{ cookie:helperCookie } })).statusCode, 200);
+  assert.equal((await app.inject({
+    method:'PUT', url:'/api/servers/survival/network', headers:{ cookie:helperCookie, 'x-requested-with':'ldm' },
+    payload:{ localPort:30001 },
+  })).statusCode, 403);
+
   assert.equal((await app.inject({ method:'GET', url:'/api/servers/survival/settings', headers:{ cookie:helperCookie } })).statusCode, 403);
   assert.equal((await app.inject({ method:'GET', url:'/api/servers/out-of-scope/status', headers:{ cookie:helperCookie } })).statusCode, 403);
   const helperServers = await app.inject({ method:'GET', url:'/api/servers', headers:{ cookie:helperCookie } });
