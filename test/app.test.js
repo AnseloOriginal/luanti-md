@@ -67,6 +67,29 @@ test('application boots, serves the UI, authenticates and protects management ro
   assert.equal((await app.inject({ method:'GET', url:'/api/servers/out-of-scope/status', headers:{ cookie:helperCookie } })).statusCode, 403);
   const helperServers = await app.inject({ method:'GET', url:'/api/servers', headers:{ cookie:helperCookie } });
   assert.deepEqual(helperServers.json().servers.map(server => server.id), ['survival']);
+
+  const scopedAdminCreated = await app.inject({
+    method:'POST', url:'/api/users', headers:{ cookie, 'x-requested-with':'ldm' },
+    payload:{ username:'scopedadmin', password:'scoped-admin-password-123', role:'admin', serverIds:['survival'] },
+  });
+  assert.equal(scopedAdminCreated.statusCode, 200, scopedAdminCreated.body);
+  const scopedAdminLogin = await app.inject({
+    method:'POST', url:'/api/login', headers:{ 'x-requested-with':'ldm' },
+    payload:{ username:'scopedadmin', password:'scoped-admin-password-123' },
+  });
+  assert.equal(scopedAdminLogin.statusCode, 200);
+  const scopedAdminCookie = scopedAdminLogin.headers['set-cookie'].split(';')[0];
+  const scopedUpdate = await app.inject({
+    method:'POST', url:'/api/servers', headers:{ cookie:scopedAdminCookie, 'x-requested-with':'ldm' },
+    payload:{ id:'survival', name:'Survival Updated', worldDir, systemd:'system', sudo:false },
+  });
+  assert.equal(scopedUpdate.statusCode, 200, scopedUpdate.body);
+  const outOfScopeUpdate = await app.inject({
+    method:'POST', url:'/api/servers', headers:{ cookie:scopedAdminCookie, 'x-requested-with':'ldm' },
+    payload:{ id:'other-server', name:'Other', worldDir, systemd:'system', sudo:false },
+  });
+  assert.equal(outOfScopeUpdate.statusCode, 403);
+
   assert.equal((await app.inject({ method:'POST', url:'/api/servers', headers:{ cookie:helperCookie, 'x-requested-with':'ldm' }, payload:{} })).statusCode, 403);
   assert.equal((await app.inject({ method:'GET', url:'/api/tunnel/status', headers:{ cookie:helperCookie } })).statusCode, 403);
   const disabled = await app.inject({
