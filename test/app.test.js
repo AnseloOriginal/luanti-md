@@ -8,6 +8,8 @@ const data = fs.mkdtempSync(path.join(os.tmpdir(), 'luanti-md-app-test-'));
 const worldDir = path.join(data, 'worlds', 'survival');
 fs.mkdirSync(worldDir, { recursive:true });
 fs.writeFileSync(path.join(worldDir, 'world.mt'), 'gameid = minetest\n');
+const configFile = path.join(worldDir, 'minetest.conf');
+fs.writeFileSync(configFile, 'port = 30000\nserver_announce = false\n');
 process.env.DASHBOARD_DATA = data;
 process.env.DASHBOARD_ADMIN_PASSWORD = 'integration-test-password';
 
@@ -41,10 +43,32 @@ test('application boots, serves the UI, authenticates and protects management ro
   const added = await app.inject({
     method:'POST', url:'/api/servers',
     headers:{ cookie, 'x-requested-with':'ldm' },
-    payload:{ id:'survival', name:'Survival', worldDir, systemd:'system', sudo:false },
+    payload:{ id:'survival', name:'Survival', worldDir, configFile, systemd:'system', sudo:false },
   });
   assert.equal(added.statusCode, 200, added.body);
   assert.equal(added.json().server.id, 'survival');
+  const networkBefore = await app.inject({ method:'GET', url:'/api/servers/survival/network', headers:{ cookie } });
+  assert.equal(networkBefore.statusCode, 200, networkBefore.body);
+  assert.equal(networkBefore.json().localPort, 30000);
+  const networkSaved = await app.inject({
+    method:'PUT', url:'/api/servers/survival/network', headers:{ cookie, 'x-requested-with':'ldm' },
+    payload:{ localPort:30001, tunnelName:'Survival', publicHostname:'survival.example.com', publicIp:'203.0.113.10',
+      publicPort:30001, tunnelConfigured:true, announce:true, announceSendPlayers:false, serverUrl:'https://example.com' },
+  });
+  assert.equal(networkSaved.statusCode, 200, networkSaved.body);
+  assert.equal(networkSaved.json().restartRequired, true);
+  const networkConfig = fs.readFileSync(configFile, 'utf8');
+  assert.match(networkConfig, /^port = 30001$/m);
+  assert.match(networkConfig, /^server_announce = true$/m);
+  assert.match(networkConfig, /^server_announce_send_players = false$/m);
+  assert.match(networkConfig, /^server_address = survival.example.com$/m);
+  const mismatchedAnnounce = await app.inject({
+    method:'PUT', url:'/api/servers/survival/network', headers:{ cookie, 'x-requested-with':'ldm' },
+    payload:{ localPort:30001, tunnelName:'Survival', publicHostname:'survival.example.com', publicPort:40000,
+      tunnelConfigured:true, announce:true, announceSendPlayers:false },
+  });
+  assert.equal(mismatchedAnnounce.statusCode, 400);
+
 
   const list = await app.inject({ method:'GET', url:'/api/servers', headers:{ cookie } });
   assert.equal(list.statusCode, 200);
@@ -63,6 +87,12 @@ test('application boots, serves the UI, authenticates and protects management ro
   assert.equal(helperLogin.statusCode, 200);
   const helperCookie = helperLogin.headers['set-cookie'].split(';')[0];
   assert.equal((await app.inject({ method:'GET', url:'/api/servers/survival/status', headers:{ cookie:helperCookie } })).statusCode, 200);
+  assert.equal((await app.inject({ method:'GET', url:'/api/servers/survival/network', headers:{ cookie:helperCookie } })).statusCode, 200);
+  assert.equal((await app.inject({
+    method:'PUT', url:'/api/servers/survival/network', headers:{ cookie:helperCookie, 'x-requested-with':'ldm' },
+    payload:{ localPort:30001 },
+  })).statusCode, 403);
+
   assert.equal((await app.inject({ method:'GET', url:'/api/servers/survival/settings', headers:{ cookie:helperCookie } })).statusCode, 403);
   assert.equal((await app.inject({ method:'GET', url:'/api/servers/out-of-scope/status', headers:{ cookie:helperCookie } })).statusCode, 403);
   const helperServers = await app.inject({ method:'GET', url:'/api/servers', headers:{ cookie:helperCookie } });

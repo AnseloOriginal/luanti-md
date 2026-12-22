@@ -33,6 +33,19 @@ db.exec(`
   );
 `);
 
+db.exec(`
+  CREATE TABLE IF NOT EXISTS server_network (
+    serverId TEXT PRIMARY KEY REFERENCES servers(id) ON DELETE CASCADE,
+    localPort INTEGER NOT NULL DEFAULT 30000,
+    publicHostname TEXT, publicIp TEXT, publicPort INTEGER, tunnelName TEXT,
+    tunnelConfigured INTEGER NOT NULL DEFAULT 0,
+    announce INTEGER NOT NULL DEFAULT 0,
+    announceSendPlayers INTEGER NOT NULL DEFAULT 0,
+    serverUrl TEXT,
+    updatedAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+`);
+
 const userColumns = db.prepare('PRAGMA table_info(users)').all().map(column => column.name);
 if (!userColumns.includes('role')) db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'admin'");
 if (!userColumns.includes('active')) db.exec('ALTER TABLE users ADD COLUMN active INTEGER NOT NULL DEFAULT 1');
@@ -94,6 +107,26 @@ export function saveServer(raw) {
   return s;
 }
 export function removeServer(id) { return db.prepare('DELETE FROM servers WHERE id=?').run(id).changes > 0; }
+
+export function getServerNetwork(id) {
+  const row = db.prepare('SELECT serverId,localPort,publicHostname,publicIp,publicPort,tunnelName,tunnelConfigured,announce,announceSendPlayers,serverUrl,updatedAt FROM server_network WHERE serverId=?').get(id);
+  if (!row) return {
+    serverId: id, localPort: 30000, publicHostname: null, publicIp: null, publicPort: null,
+    tunnelName: null, tunnelConfigured: false, announce: false, announceSendPlayers: false, serverUrl: null,
+  };
+  return { ...row, tunnelConfigured: Boolean(row.tunnelConfigured), announce: Boolean(row.announce), announceSendPlayers: Boolean(row.announceSendPlayers) };
+}
+export function saveServerNetwork(id, value) {
+  db.prepare(`INSERT INTO server_network(serverId,localPort,publicHostname,publicIp,publicPort,tunnelName,tunnelConfigured,announce,announceSendPlayers,serverUrl,updatedAt)
+    VALUES(?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)
+    ON CONFLICT(serverId) DO UPDATE SET localPort=excluded.localPort,publicHostname=excluded.publicHostname,
+    publicIp=excluded.publicIp,publicPort=excluded.publicPort,tunnelName=excluded.tunnelName,
+    tunnelConfigured=excluded.tunnelConfigured,announce=excluded.announce,
+    announceSendPlayers=excluded.announceSendPlayers,serverUrl=excluded.serverUrl,updatedAt=CURRENT_TIMESTAMP`)
+    .run(id,value.localPort,value.publicHostname,value.publicIp,value.publicPort,value.tunnelName,
+      value.tunnelConfigured?1:0,value.announce?1:0,value.announceSendPlayers?1:0,value.serverUrl);
+  return getServerNetwork(id);
+}
 
 function userRow(row) {
   if (!row) return null;
