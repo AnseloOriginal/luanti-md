@@ -8,7 +8,7 @@ A lightweight web dashboard for managing Luanti servers on Linux. It runs on the
 - Live logs, player management, broadcasts and registered-player list
 - Luanti configuration editor with backup and concurrent-edit protection
 - Cloudflare Tunnel setup, DNS routing, verified cloudflared installation and connector supervision (requires TOTP)
-- Playit agent health monitoring and per-server UDP networking, endpoint records and Luanti server-list discoverability controls
+- Owner-managed four-slot Playit UDP tunnel pool, world assignments, shared agent monitoring and per-world public endpoint/announcement controls
 - Dashboard-first server registration and editing with discovery of common world, config and systemd locations
 - SQLite-backed server registry and administrator credentials; existing \`servers.json\` and \`users.json\` are migrated automatically on first launch
 - Manual and scheduled compressed world backups, history, download, retention and safe restore (requires the Luanti service to be stopped for restore; a safety backup is made first)
@@ -50,7 +50,7 @@ Open **User management** from the account menu while signed in as Owner. Create 
 | Role | Access |
 | --- | --- |
 | Owner | All servers, all dashboard functions, and account management |
-| Administrator | Server registration/settings, service control, players, configuration, files, backups and mod management; cannot manage accounts or Cloudflare tunnel credentials |
+| Administrator | Server registration/settings, service control, players, configuration, files, backups and mod management; can view Playit infrastructure but cannot manage the shared tunnel pool or account administration |
 | Operator | View server status/logs and players; kick, ban, unban, broadcast, start, stop and restart; view backups |
 | Mod Manager | View servers/logs and installed mods; install, update and remove mods through ContentDB |
 | Viewer | Read-only server status, logs, players, configuration, files, backups and installed mods |
@@ -59,9 +59,11 @@ Server scopes are checked by the backend on every server-specific API request. T
 
 ## Playit networking and Luanti discoverability
 
-The Networking tab stores a separate UDP port and public Playit endpoint for each registered Luanti server. It writes the local `port`, `server_announce`, `server_announce_send_players`, `server_address` and optional `server_url` settings to that server's configured Luanti config file, creates a timestamped backup before modifying an existing file, and requires a server restart for changes to take effect. Local UDP ports are checked for conflicts across registered servers.
+Networking and Playit are global infrastructure sections in the dashboard sidebar, separate from individual worlds. Networking provides four fixed tunnel slots for the Playit Free UDP allowance. The Owner records each tunnel's name, hostname, public IP and public port, then assigns at most one tunnel to each registered world. A world can have at most one assigned tunnel. Existing per-world tunnel records are migrated into the pool where possible.
 
-The Playit Agent tab monitors the local `playit.service` and reads the agent's verified IPC `get_status` request. It does not stop or restart the shared Playit agent. Tunnel creation and deletion are performed in the Playit account dashboard; the Luanti dashboard stores the resulting tunnel name, hostname, public IP and public port. It does not send unverified tunnel-management IPC commands.
+A world's Overview shows its assigned public hostname and UDP port, public IP when recorded, and whether Luanti server-list announcement is enabled. Only the Owner can change the shared tunnel pool, assignments or announcement settings. A world with public listing enabled cannot have its endpoint changed or tunnel unassigned until listing is disabled, preventing stale public announcements. Port matching and DNS hostname validation remain required for public listing. Changes to Luanti config still require a server restart.
+
+The Playit section shows the shared local agent's systemd/IPC status and all four saved tunnel slots with their world assignments. The verified local IPC interface currently confirms agent status only; it does not confirm individual tunnel reachability. Tunnel creation and deletion remain in the Playit account dashboard, and the Luanti dashboard does not send unverified tunnel-management IPC commands.
 
 This workflow uses Playit's free Custom UDP tunnel capability. Playit's published Free plan currently includes 4 UDP ports and 2 agents. The dashboard does not depend on Premium-only regional tunnels, custom domains, raw TCP or TCP+UDP tunnels. Free-plan quotas are enforced by Playit, not by this dashboard; if all UDP ports are in use, remove an unused tunnel in Playit before creating another.
 

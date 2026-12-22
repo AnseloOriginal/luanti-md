@@ -128,6 +128,53 @@ export function saveServerNetwork(id, value) {
   return getServerNetwork(id);
 }
 
+
+db.exec(`
+  CREATE TABLE IF NOT EXISTS playit_tunnels (
+    slot INTEGER PRIMARY KEY CHECK(slot BETWEEN 1 AND 4),
+    name TEXT,
+    publicHostname TEXT,
+    publicIp TEXT,
+    publicPort INTEGER,
+    configured INTEGER NOT NULL DEFAULT 0,
+    serverId TEXT REFERENCES servers(id) ON DELETE SET NULL,
+    updatedAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+  INSERT OR IGNORE INTO playit_tunnels(slot) VALUES(1),(2),(3),(4);
+`);
+
+// Migrate existing per-server tunnel records into the four shared slots once.
+if (db.prepare('SELECT COUNT(*) AS n FROM playit_tunnels WHERE configured=1 OR serverId IS NOT NULL').get().n === 0) {
+  const legacyTunnels = db.prepare(`SELECT serverId,tunnelName,publicHostname,publicIp,publicPort
+    FROM server_network WHERE tunnelConfigured=1 AND publicHostname IS NOT NULL AND publicPort IS NOT NULL
+    ORDER BY updatedAt,serverId LIMIT 4`).all();
+  const updateTunnel = db.prepare(`UPDATE playit_tunnels SET name=?,publicHostname=?,publicIp=?,publicPort=?,
+    configured=1,serverId=?,updatedAt=CURRENT_TIMESTAMP WHERE slot=?`);
+  legacyTunnels.forEach((item, index) => updateTunnel.run(item.tunnelName,item.publicHostname,item.publicIp,item.publicPort,item.serverId,index+1));
+}
+
+
+export function getPlayitTunnels() {
+  return db.prepare(`SELECT t.slot,t.name,t.publicHostname,t.publicIp,t.publicPort,t.configured,t.serverId,
+    s.name AS serverName,t.updatedAt
+    FROM playit_tunnels t LEFT JOIN servers s ON s.id=t.serverId ORDER BY t.slot`).all()
+    .map(row => ({ ...row, configured: Boolean(row.configured) }));
+}
+export function savePlayitTunnels(tunnels) {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const update = db.prepare(`UPDATE playit_tunnels SET name=?,publicHostname=?,publicIp=?,publicPort=?,
+      configured=?,serverId=?,updatedAt=CURRENT_TIMESTAMP WHERE slot=?`);
+    for (const tunnel of tunnels) update.run(tunnel.name,tunnel.publicHostname,tunnel.publicIp,tunnel.publicPort,
+      tunnel.configured?1:0,tunnel.serverId,tunnel.slot);
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+  return getPlayitTunnels();
+}
+
 function userRow(row) {
   if (!row) return null;
   let serverIds = [];

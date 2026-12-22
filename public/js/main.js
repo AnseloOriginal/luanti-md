@@ -11,13 +11,13 @@ import backups from './backups.js';
 import contentdb from './contentdb.js';
 import users from './users.js';
 import playit from './playit.js';
-import network from './network.js';
+import networking from './networking.js';
 
-const TABS = [overview, players, logs, config, network, files, contentdb, backups, manage, playit, tunnel];
+const TABS = [overview, players, logs, config, files, contentdb, backups, manage, tunnel];
 const TAB_PERMISSION = {
   overview: 'servers.read', players: 'players.read', logs: 'logs.read',
-  config: 'config.read', network: 'config.read', files: 'files.read', contentdb: 'mods.read',
-  backups: 'backups.read', manage: 'servers.manage', playit: 'tunnel.read', tunnel: 'tunnel.manage',
+  config: 'config.read', files: 'files.read', contentdb: 'mods.read',
+  backups: 'backups.read', manage: 'servers.manage', tunnel: 'tunnel.manage',
 };
 const can = permission => S.permissions.includes('*') || S.permissions.includes(permission);
 const visibleTabs = () => TABS.filter(tab => can(TAB_PERMISSION[tab.id]));
@@ -86,6 +86,22 @@ async function changePassword(){
 }
 function route(){
   const [,id,tab]=location.hash.split('/');
+  if (id === 'networking' || id === 'playit') {
+    if (!can('tunnel.read')) {
+      location.hash = S.servers[0] ? '#/' + S.servers[0].id + '/overview' : '#/setup';
+      return;
+    }
+    stopView(); S.page = null; S.serverId = null; S.tabId = id;
+    clear(S.ui.main);
+    const title = id === 'networking' ? 'Networking' : 'Playit';
+    const header = el('header', { class: 'head' }, el('div', { class: 'head-title' }, el('h1', {}, title)));
+    const panel = el('div', { id: 'panel' });
+    S.ui.main.append(header, panel);
+    const module = id === 'networking' ? networking : playit;
+    S.view = module.mount(panel, { role:S.role, permissions:S.permissions, servers:S.servers, refreshServers });
+    renderRail();
+    return;
+  }
   if(id==='users'){
     if(S.role !== 'owner'){location.hash = S.servers[0] ? '#/'+S.servers[0].id+'/overview' : '#/setup';return;}
     stopView();S.serverId=null;S.tabId=null;clear(S.ui.main);users.mount(S.ui.main).catch(error=>toast(error.message,'bad'));renderRail();return;
@@ -144,9 +160,17 @@ function renderEmpty(){
 }
 function renderRail(){
   clear(S.ui.railList);
-  if(!S.servers.length){S.ui.railList.append(el('li',{class:'rail-empty'},'No servers configured'));return;}
+  if(!S.servers.length) S.ui.railList.append(el('li',{class:'rail-empty'},'No servers configured'));
+  const selectedServerTab = TABS.some(tab => tab.id === S.tabId) ? S.tabId : 'overview';
   for(const s of S.servers){const state=s.id===S.serverId&&S.status?S.status.service.state:s.state;
-    S.ui.railList.append(el('li',{},el('a',{class:'rail-link',href:`#/${s.id}/${S.tabId||'overview'}`,'aria-current':s.id===S.serverId?'page':null},el('span',{class:`dot state-${state}`,title:stateText(state)}),s.name)));
+    S.ui.railList.append(el('li',{},el('a',{class:'rail-link',href:`#/${s.id}/${selectedServerTab}`,'aria-current':s.id===S.serverId?'page':null},el('span',{class:`dot state-${state}`,title:stateText(state)}),s.name)));
+  }
+  if (can('tunnel.read')) {
+    S.ui.railList.append(el('li', { class:'rail-divider' }, 'Infrastructure'));
+    for (const item of [{id:'networking',label:'Networking'},{id:'playit',label:'Playit'}]) {
+      S.ui.railList.append(el('li', {}, el('a', { class:'rail-link', href:'#/'+item.id, 'aria-current':S.tabId===item.id?'page':null },
+        el('span', { class:'dot state-unknown' }), item.label)));
+    }
   }
 }
 function buildServerPage(server){

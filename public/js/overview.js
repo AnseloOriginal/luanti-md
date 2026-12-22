@@ -1,4 +1,5 @@
 import { el, add, clear, formatDuration } from './dom.js';
+import { api } from './api.js';
 
 const STATE_TEXT = {
   active: 'Running',
@@ -17,6 +18,30 @@ export default {
   mount(root, ctx) {
     const body = el('div');
     root.append(body);
+    let network = null;
+    let networkError = null;
+    let savingAnnouncement = false;
+    const owner = ctx.role === 'owner';
+    async function loadNetwork() {
+      try { network = await api('/servers/' + ctx.server.id + '/network'); networkError = null; }
+      catch (error) { networkError = error.message; }
+      render(ctx.getStatus());
+    }
+    async function toggleAnnouncement(next) {
+      if (!network || savingAnnouncement) return;
+      savingAnnouncement = true;
+      try {
+        await api('/servers/' + ctx.server.id + '/network', { method:'PUT', body:{
+          localPort:network.localPort, tunnelName:network.tunnelName, publicHostname:network.publicHostname,
+          publicIp:network.publicIp, publicPort:network.publicPort, serverUrl:network.serverUrl,
+          tunnelConfigured:network.tunnelConfigured, announce:next,
+          announceSendPlayers:network.announceSendPlayers,
+        }});
+        network = { ...network, announce:next };
+        networkError = null;
+      } catch (error) { networkError = error.message; }
+      finally { savingAnnouncement = false; render(ctx.getStatus()); }
+    }
 
     function render(st) {
       clear(body);
@@ -67,6 +92,25 @@ export default {
           hotbar,
         ),
         el('section', { class: 'section' }, el('h2', {}, 'Details'), facts),
+        el('section', { class:'section' },
+          el('h2', {}, 'Public connection'),
+          networkError ? el('p', { class:'notice bad' }, networkError) : null,
+          el('dl', { class:'facts' },
+            el('dt', {}, 'Public address'),
+            el('dd', {}, network?.endpoint || 'No Playit tunnel assigned'),
+            el('dt', {}, 'Public IP'),
+            el('dd', {}, network?.publicIp || 'Not recorded'),
+            el('dt', {}, 'Public UDP port'),
+            el('dd', {}, network?.publicPort ? String(network.publicPort) : '—'),
+            el('dt', {}, 'Server list'),
+            el('dd', {}, network ? (network.announce ? 'Announced' : 'Not announced') : 'Loading…'),
+          ),
+          owner ? el('button', { class:'btn', type:'button', disabled:!network || savingAnnouncement || (!network.announce && (!network.tunnelConfigured || !network.publicHostname || !network.portMatches)), onclick:()=>toggleAnnouncement(!network?.announce) },
+            savingAnnouncement ? 'Saving…' : (network?.announce ? 'Disable public announcement' : 'Announce this world')) : null,
+          network?.announce && network?.announceSendPlayers ? el('p', { class:'sub' }, 'Player names are currently included in the public listing.') : null,
+          network && !network.portMatches ? el('p', { class:'sub' }, 'Public listing requires the Playit public UDP port to match this world’s local Luanti port.') : null,
+          network ? el('p', { class:'sub' }, 'Changes to announcement settings require a server restart to take effect.') : null,
+        ),
         svc.state === 'active' && !live
           ? el(
               'section',
@@ -83,6 +127,7 @@ export default {
     }
 
     render(ctx.getStatus());
+    loadNetwork();
     return { update: render, destroy() {} };
   },
 };

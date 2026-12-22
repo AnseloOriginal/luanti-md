@@ -202,3 +202,18 @@ button.slot:hover { background: #3a6bcb; }
   .user-card-head, .user-actions { grid-column: 1; }
   .scope-picker { grid-template-columns: 1fr; }
 }
+
+
+/* ---------- shared Playit tunnel pool ---------- */
+.rail-divider { padding: 16px 20px 6px; color: #aab3ad; text-transform: uppercase; letter-spacing: .08em; font-size: .72rem; font-weight: 700; }
+.tunnel-pool { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; }
+.tunnel-slot { min-width:0; padding:16px; background:var(--paper); border:2px solid var(--ink); }
+.tunnel-slot-head { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:14px; }
+.tunnel-slot .field-wrap { display:block; margin:12px 0; }
+.tunnel-slot .field-wrap .sub { display:block; margin:4px 0 0; }
+.tunnel-slot .check-row { display:flex; align-items:flex-start; gap:8px; margin:12px 0; }
+.tunnel-slot .check-row input { margin-top:5px; }
+.actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; }
+@media(max-width:850px) { .tunnel-pool { grid-template-columns:1fr; } }
+
+.tunnel-pool > .tunnel-slot { margin-top:0; }

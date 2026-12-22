@@ -66,7 +66,7 @@ function requiredPermission(method, pathname) {
   if (pathname === '/api/session' || pathname === '/api/login' || pathname === '/api/logout' || pathname === '/api/password' ||
       pathname.startsWith('/api/2fa/')) return null;
   if (pathname === '/api/users' || pathname.startsWith('/api/users/')) return 'users.manage';
-  if (pathname === '/api/tunnel/status' || pathname === '/api/playit/status') return 'tunnel.read';
+  if (pathname === '/api/tunnel/status' || pathname === '/api/playit/status' || pathname === '/api/networking') return method === 'GET' ? 'tunnel.read' : 'tunnel.manage';
   if (pathname.startsWith('/api/tunnel/')) return 'tunnel.manage';
   if (pathname === '/api/tunnel') return method === 'GET' ? 'tunnel.read' : 'tunnel.manage';
   if (pathname === '/api/setup/discover') return 'servers.manage';
@@ -81,7 +81,8 @@ function requiredPermission(method, pathname) {
   if (tail === 'logs' || tail === 'logs/stream') return 'logs.read';
   if (tail === 'players') return method === 'GET' ? 'players.read' : 'players.manage';
   if (tail.startsWith('players/') || tail === 'unban' || tail === 'say') return 'players.manage';
-  if (tail === 'config' || tail === 'network') return method === 'GET' ? 'config.read' : 'config.write';
+  if (tail === 'config') return method === 'GET' ? 'config.read' : 'config.write';
+  if (tail === 'network') return method === 'GET' ? 'servers.read' : 'tunnel.manage';
   if (tail === 'files' || tail.startsWith('files/')) {
     if (method === 'GET') return 'files.read';
     return 'files.write';

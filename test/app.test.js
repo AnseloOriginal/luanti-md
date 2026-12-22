@@ -57,6 +57,31 @@ test('application boots, serves the UI, authenticates and protects management ro
   });
   assert.equal(networkSaved.statusCode, 200, networkSaved.body);
   assert.equal(networkSaved.json().restartRequired, true);
+  const poolBefore = await app.inject({ method:'GET', url:'/api/networking', headers:{ cookie } });
+  assert.equal(poolBefore.statusCode, 200, poolBefore.body);
+  assert.equal(poolBefore.json().tunnels.length, 4);
+  const poolSaved = await app.inject({
+    method:'PUT', url:'/api/networking', headers:{ cookie, 'x-requested-with':'ldm' },
+    payload:{ tunnels:[
+      { slot:1, name:'Survival', publicHostname:'survival.example.com', publicIp:'203.0.113.10', publicPort:30001, configured:true, serverId:'survival' },
+      { slot:2, configured:false, serverId:null },
+      { slot:3, configured:false, serverId:null },
+      { slot:4, configured:false, serverId:null },
+    ] },
+  });
+  assert.equal(poolSaved.statusCode, 200, poolSaved.body);
+  assert.equal(poolSaved.json().tunnels[0].serverId, 'survival');
+  const assignedNetwork = await app.inject({ method:'GET', url:'/api/servers/survival/network', headers:{ cookie } });
+  assert.equal(assignedNetwork.json().endpoint, 'survival.example.com:30001');
+  const duplicateAssignment = await app.inject({
+    method:'PUT', url:'/api/networking', headers:{ cookie, 'x-requested-with':'ldm' },
+    payload:{ tunnels:[
+      { slot:1, name:'Survival', publicHostname:'survival.example.com', publicPort:30001, configured:true, serverId:'survival' },
+      { slot:2, name:'Duplicate', publicHostname:'duplicate.example.com', publicPort:30002, configured:true, serverId:'survival' },
+      { slot:3, configured:false }, { slot:4, configured:false },
+    ] },
+  });
+  assert.equal(duplicateAssignment.statusCode, 409);
   const networkConfig = fs.readFileSync(configFile, 'utf8');
   assert.match(networkConfig, /^port = 30001$/m);
   assert.match(networkConfig, /^server_announce = true$/m);
@@ -109,6 +134,11 @@ test('application boots, serves the UI, authenticates and protects management ro
   });
   assert.equal(scopedAdminLogin.statusCode, 200);
   const scopedAdminCookie = scopedAdminLogin.headers['set-cookie'].split(';')[0];
+  assert.equal((await app.inject({ method:'GET', url:'/api/networking', headers:{ cookie:scopedAdminCookie } })).statusCode, 200);
+  assert.equal((await app.inject({
+    method:'PUT', url:'/api/networking', headers:{ cookie:scopedAdminCookie, 'x-requested-with':'ldm' },
+    payload:{ tunnels:[] },
+  })).statusCode, 403);
   const scopedUpdate = await app.inject({
     method:'POST', url:'/api/servers', headers:{ cookie:scopedAdminCookie, 'x-requested-with':'ldm' },
     payload:{ id:'survival', name:'Survival Updated', worldDir, systemd:'system', sudo:false },
