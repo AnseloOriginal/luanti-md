@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { isIP } from 'node:net';
 import { DATA_DIR, getUserRecord, getUserRecords, saveUserRecord, updateUserRecord, getTotpRecord, saveTotpRecord, removeTotpRecord, getSetting } from './config.js';
-import { authorizeRequest } from './permissions.js';
+import { authorizeRequest, permissionsForAccount } from './permissions.js';
 import { encryptSecret, decryptSecret } from './secrets.js';
 import { newTotpSecret, totpUri, verifyTotp } from './totp.js';
 
@@ -133,7 +133,7 @@ export async function registerAuth(app) {
     const session = sessionFor(req);
     const account = session ? getUserRecord(session.user) : null;
     const factor = account?.active ? getTotpRecord(session.user) : null;
-    return { user: account?.active ? session.user : null, role: account?.role || null, totp: Boolean(factor?.enabled) };
+    return { user: account?.active ? session.user : null, role: account?.role || null, permissions: account?.active ? permissionsForAccount(account) : [], totp: Boolean(factor?.enabled) };
   });
   // Unauthenticated route: keep its body tiny instead of the 28 MB limit used for uploads.
   app.post('/api/login', { bodyLimit: 4096 }, async (req, reply) => {
