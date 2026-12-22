@@ -6,7 +6,7 @@ After=network-online.target
 [Service]
 Type=oneshot
 User=root
-ExecStart=/opt/luanti/luanti-md/deploy/update-dashboard.sh
+ExecStart=/usr/local/sbin/luanti-dashboard-updater
 TimeoutStartSec=15min
 # The updater needs to manage the dashboard service, app checkout and backup directory.
 # Luanti world services and the Playit agent are never targets of this unit.
