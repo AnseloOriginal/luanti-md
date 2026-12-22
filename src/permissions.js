@@ -14,7 +14,6 @@ export const PERMISSION_LABELS = {
   'mods.read': 'View installed mods and search ContentDB',
   'mods.manage': 'Install, update and remove mods',
   'world.manage': 'Import worlds into the world library',
-  'tunnel.read': 'View Cloudflare Tunnel status',
 };
 
 export const ROLES = {
