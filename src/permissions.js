@@ -66,6 +66,7 @@ function requiredPermission(method, pathname) {
   if (pathname === '/api/session' || pathname === '/api/login' || pathname === '/api/logout' || pathname === '/api/password' ||
       pathname.startsWith('/api/2fa/')) return null;
   if (pathname === '/api/users' || pathname.startsWith('/api/users/')) return 'users.manage';
+  if (pathname === '/api/update') return 'update.manage';
   if (pathname === '/api/tunnel/status' || pathname === '/api/playit/status' || pathname === '/api/networking') return method === 'GET' ? 'tunnel.read' : 'tunnel.manage';
   if (pathname.startsWith('/api/tunnel/')) return 'tunnel.manage';
   if (pathname === '/api/tunnel') return method === 'GET' ? 'tunnel.read' : 'tunnel.manage';
@@ -100,7 +101,7 @@ function requiredPermission(method, pathname) {
 export function authorizeRequest(account, method, pathname) {
   const permission = requiredPermission(method, pathname);
   if (!permission) return { allowed: false, reason: 'This API endpoint is not available to dashboard accounts.' };
-  if (['users.manage','tunnel.manage'].includes(permission) && account.role !== 'owner') return { allowed: false, reason: 'Only the Owner can perform this action.' };
+  if (['users.manage','tunnel.manage','update.manage'].includes(permission) && account.role !== 'owner') return { allowed: false, reason: 'Only the Owner can perform this action.' };
   if (!hasPermission(account, permission)) return { allowed: false, reason: 'Your account permissions do not allow this action.' };
 
   const serverMatch = pathname.match(/^\/api\/servers\/([^/]+)/);
