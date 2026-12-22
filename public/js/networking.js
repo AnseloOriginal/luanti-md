@@ -1,0 +1,80 @@
+import { el, add, clear, toast } from './dom.js';
+import { api } from './api.js';
+
+export default {
+  mount(root, ctx) {
+    const owner = ctx.role === 'owner';
+    const status = el('p', { class:'sub' }, 'Loading the four shared tunnel slots…');
+    const list = el('div', { class:'tunnel-pool' });
+    const save = el('button', { class:'btn primary', type:'button', disabled:!owner, onclick:savePool }, 'Save tunnel pool');
+    const reload = el('button', { class:'btn', type:'button', onclick:load }, 'Reload');
+    add(root,
+      el('p', { class:'sub' }, 'Manage the four UDP tunnel slots available on the Playit Free plan. Create or edit tunnels in Playit, then record their public endpoints here and assign each tunnel to one world.'),
+      el('p', { class:'notice' }, 'The dashboard does not create tunnels or verify individual tunnel connectivity. It records your Playit configuration and checks the shared local agent separately.'),
+      status, list, el('div', { class:'actions' }, save, reload),
+      !owner ? el('p', { class:'sub' }, 'Only the Owner can edit tunnel details or assign worlds.') : null,
+      el('p', { class:'sub' }, 'Create Custom UDP tunnels in ', el('a', { href:'https://playit.gg/account/tunnels', target:'_blank', rel:'noopener noreferrer' }, 'Playit tunnel settings'), '. Use 127.0.0.1 as the origin host and the selected world’s local UDP port as its origin port.'),
+    );
+
+    let slots = [];
+    let servers = [];
+    function field(label, input, help) {
+      return el('label', { class:'field-wrap' }, el('span', { class:'lbl' }, label), input, help ? el('small', { class:'sub' }, help) : null);
+    }
+    function buildSlot(slot) {
+      const name = el('input', { class:'field', maxlength:100, value:slot.name || '', placeholder:'e.g. Skyblock tunnel', disabled:!owner });
+      const host = el('input', { class:'field', value:slot.publicHostname || '', placeholder:'example.ply.gg', disabled:!owner });
+      const ip = el('input', { class:'field', value:slot.publicIp || '', placeholder:'Optional public IP', disabled:!owner });
+      const port = el('input', { class:'field', type:'number', min:1, max:65535, value:slot.publicPort || '', placeholder:'UDP port', disabled:!owner });
+      const configured = el('input', { type:'checkbox', checked:Boolean(slot.configured), disabled:!owner });
+      const assigned = el('select', { class:'field', disabled:!owner });
+      assigned.append(el('option', { value:'' }, 'Unassigned'));
+      for (const server of servers) assigned.append(el('option', { value:server.id }, server.name + ' · local ' + server.localPort));
+      assigned.value = slot.serverId || '';
+      return {
+        slot:slot.slot, name, host, ip, port, configured, assigned,
+        card:el('section', { class:'section tunnel-slot' },
+          el('div', { class:'tunnel-slot-head' }, el('h2', {}, 'Tunnel ' + slot.slot), el('span', { class:'chip ' + (slot.configured ? 'state-active' : 'state-unknown') }, slot.configured ? 'Configured' : 'Empty')),
+          field('Tunnel name',name),
+          field('Public hostname',host,'Hostname only; do not include a protocol or port.'),
+          field('Public IP',ip),
+          field('Public UDP port',port),
+          el('label', { class:'check-row' }, configured, el('span', {}, 'Tunnel exists in my Playit account')),
+          field('Assigned world',assigned,'A world can use only one tunnel, and a tunnel can belong to only one world.'),
+        ),
+      };
+    }
+    async function load() {
+      save.disabled = true;
+      try {
+        const data = await api('/networking');
+        servers = data.servers || [];
+        slots = (data.tunnels || []).map(buildSlot);
+        clear(list);
+        for (const slot of slots) list.append(slot.card);
+        status.textContent = 'Four tunnel slots · ' + slots.filter(slot=>slot.configured).length + ' configured · ' + slots.filter(slot=>slot.assigned.value).length + ' assigned';
+        save.disabled = !owner;
+      } catch (error) {
+        status.textContent = error.message;
+        save.disabled = true;
+      }
+    }
+    async function savePool() {
+      save.disabled = true;
+      try {
+        const tunnels = slots.map(slot => ({
+          slot:slot.slot, name:slot.name.value, publicHostname:slot.host.value,
+          publicIp:slot.ip.value, publicPort:slot.port.value || null,
+          configured:slot.configured.checked, serverId:slot.assigned.value || null,
+        }));
+        const result = await api('/networking', { method:'PUT', body:{ tunnels } });
+        toast('Tunnel pool saved');
+        slots = result.tunnels.map(buildSlot);
+        await load();
+      } catch (error) { toast(error.message, 'bad'); }
+      finally { save.disabled = !owner; }
+    }
+    load();
+    return { destroy() {} };
+  },
+};
