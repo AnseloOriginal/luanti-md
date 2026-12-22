@@ -6,7 +6,7 @@ export default {
   label: 'ContentDB',
   mount(root, ctx) {
     const id = ctx.server.id;
-    const readOnly = ctx.role === 'viewer';
+    const readOnly = !(ctx.permissions || []).includes('mods.manage');
     const search = el('input', { class: 'field', type: 'search', placeholder: 'Search Luanti mods…', maxlength: 100 });
     const btn = el('button', { class: 'btn primary', type: 'button', onclick: run }, 'Search');
     const results = el('div', { class: 'file-list' });
