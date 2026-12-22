@@ -34,7 +34,7 @@ export default {
       return {
         slot:slot.slot, name, host, ip, port, configured, assigned,
         card:el('section', { class:'section tunnel-slot' },
-          el('div', { class:'tunnel-slot-head' }, el('h2', {}, 'Tunnel ' + slot.slot), el('span', { class:'chip ' + (slot.configured ? 'state-active' : 'state-unknown') }, slot.configured ? 'Configured' : 'Empty')),
+          el('div', { class:'tunnel-slot-head' }, el('h2', {}, 'Tunnel ' + slot.slot), el('span', { class:'chip ' + ('state-unknown') }, slot.configured ? 'Configured' : 'Empty')),
           field('Tunnel name',name),
           field('Public hostname',host,'Hostname only; do not include a protocol or port.'),
           field('Public IP',ip),
