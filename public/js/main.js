@@ -9,10 +9,11 @@ import manage from './manage.js';
 import tunnel from './tunnel.js';
 import backups from './backups.js';
 import contentdb from './contentdb.js';
+import users from './users.js';
 
 const TABS = [overview, players, logs, config, files, contentdb, backups, manage, tunnel];
 const app = document.getElementById('app');
-const S = { servers: [], serverId: null, tabId: 'overview', status: null, view: null, ui: null, timer: null, fast: 0, pending: false };
+const S = { role: null, servers: [], serverId: null, tabId: 'overview', status: null, view: null, ui: null, timer: null, fast: 0, pending: false };
 setUnauthorizedHandler(() => showLogin());
 
 function showLogin(message) {
@@ -32,12 +33,13 @@ function showLogin(message) {
 }
 
 async function showApp() {
-  const { user } = await api('/session'); if (!user) return showLogin(); clear(app);
+  const { user, role } = await api('/session'); if (!user) return showLogin(); S.role = role; clear(app);
   const railList = el('ul',{class:'rail-list'});
   const rail = el('aside',{class:'rail'},el('div',{class:'brand'},el('span',{class:'brand-mark'}),'Luanti dashboard'),
     el('nav',{'aria-label':'Servers'},railList),
     el('div',{class:'rail-foot'},el('span',{class:'who'},user),
       el('button',{class:'linklike',type:'button',onclick:()=>{location.hash='#/setup';}},'Add server'),
+      S.role === 'owner' ? el('button',{class:'linklike',type:'button',onclick:()=>{location.hash='#/users';}},'User management') : null,
       el('button',{class:'linklike',type:'button',onclick:changePassword},'Change password'),
       el('button',{class:'linklike',type:'button',onclick:toggleTwoFactor},'Two-factor authentication'),
       el('button',{class:'linklike',type:'button',onclick:signOut},'Sign out')));
@@ -75,6 +77,10 @@ async function changePassword(){
 }
 function route(){
   const [,id,tab]=location.hash.split('/');
+  if(id==='users'){
+    if(S.role !== 'owner'){location.hash = S.servers[0] ? '#/'+S.servers[0].id+'/overview' : '#/setup';return;}
+    stopView();S.serverId=null;S.tabId=null;clear(S.ui.main);users.mount(S.ui.main).catch(error=>toast(error.message,'bad'));renderRail();return;
+  }
   if(id==='setup'){S.serverId=null;renderEmpty();return;}
   const target=S.servers.find(s=>s.id===id)||S.servers[0]||null;
   if(!target){S.serverId=null;renderEmpty();return;}
