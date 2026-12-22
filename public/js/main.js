@@ -157,8 +157,9 @@ function renderEmpty(){
 function renderRail(){
   clear(S.ui.railList);
   if(!S.servers.length) S.ui.railList.append(el('li',{class:'rail-empty'},'No servers configured'));
+  const selectedServerTab = TABS.some(tab => tab.id === S.tabId) ? S.tabId : 'overview';
   for(const s of S.servers){const state=s.id===S.serverId&&S.status?S.status.service.state:s.state;
-    S.ui.railList.append(el('li',{},el('a',{class:'rail-link',href:`#/${s.id}/${S.tabId||'overview'}`,'aria-current':s.id===S.serverId?'page':null},el('span',{class:`dot state-${state}`,title:stateText(state)}),s.name)));
+    S.ui.railList.append(el('li',{},el('a',{class:'rail-link',href:`#/${s.id}/${selectedServerTab}`,'aria-current':s.id===S.serverId?'page':null},el('span',{class:`dot state-${state}`,title:stateText(state)}),s.name)));
   }
   if (can('tunnel.read')) {
     S.ui.railList.append(el('li', { class:'rail-divider' }, 'Infrastructure'));
