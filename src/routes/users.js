@@ -22,7 +22,6 @@ function validateScope(serverIds) {
   return [...new Set(serverIds)];
 }
 function validatePermissions(permissions) {
-  if (permissions === null) return null;
   if (!Array.isArray(permissions) || permissions.length > validPermissions.size || permissions.some(permission => !validPermissions.has(permission))) {
     throw new Error('Choose only supported permissions. User management and tunnel administration remain Owner-only.');
   }
@@ -47,7 +46,7 @@ export default async function userRoutes(app) {
     if (!validRoles.has(role)) return reply.code(400).send({ error: 'Choose a valid role.' });
     try {
       const scope = role === 'owner' ? ['*'] : validateScope(serverIds);
-      const customPermissions = role === 'owner' || permissions === undefined ? null : validatePermissions(permissions);
+      const customPermissions = role === 'owner' ? [] : validatePermissions(permissions === undefined ? [] : permissions);
       setPassword(username, String(password || ''));
       updateUserRecord(username, { role, active: true, serverIds: scope, permissions: customPermissions });
       audit(req.user, '-', 'created dashboard account ' + username + ' (' + role + ')');
@@ -71,7 +70,7 @@ export default async function userRoutes(app) {
     }
     try {
       const scope = nextRole === 'owner' ? ['*'] : (serverIds === undefined ? current.serverIds : validateScope(serverIds));
-      const customPermissions = nextRole === 'owner' ? null : (permissions === undefined ? current.permissions : validatePermissions(permissions));
+      const customPermissions = nextRole === 'owner' ? [] : (permissions === undefined ? current.permissions : validatePermissions(permissions));
       const updated = updateUserRecord(username, { role: nextRole, active: nextActive, serverIds: scope, permissions: customPermissions });
       if (!nextActive || nextRole !== current.role || JSON.stringify(scope) !== JSON.stringify(current.serverIds) || JSON.stringify(customPermissions) !== JSON.stringify(current.permissions)) invalidateUserSessions(username);
       audit(req.user, '-', 'updated dashboard account ' + username + ' (' + nextRole + ', ' + (nextActive ? 'active' : 'disabled') + ')');
