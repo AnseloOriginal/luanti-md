@@ -33,6 +33,19 @@ db.exec(`
   );
 `);
 
+db.exec(`
+  CREATE TABLE IF NOT EXISTS server_network (
+    serverId TEXT PRIMARY KEY REFERENCES servers(id) ON DELETE CASCADE,
+    localPort INTEGER NOT NULL DEFAULT 30000,
+    publicHostname TEXT, publicIp TEXT, publicPort INTEGER, tunnelName TEXT,
+    tunnelConfigured INTEGER NOT NULL DEFAULT 0,
+    announce INTEGER NOT NULL DEFAULT 0,
+    announceSendPlayers INTEGER NOT NULL DEFAULT 0,
+    serverUrl TEXT,
+    updatedAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+`);
+
 const userColumns = db.prepare('PRAGMA table_info(users)').all().map(column => column.name);
 if (!userColumns.includes('role')) db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'admin'");
 if (!userColumns.includes('active')) db.exec('ALTER TABLE users ADD COLUMN active INTEGER NOT NULL DEFAULT 1');
