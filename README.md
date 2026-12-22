@@ -52,7 +52,7 @@ Open **User management** from the account menu while signed in as Owner. Create 
 | Administrator | Server registration/settings, service control, players, configuration, files, backups and mod management; cannot manage accounts or Cloudflare tunnel credentials |
 | Operator | View server status/logs and players; kick, ban, unban, broadcast, start, stop and restart; view backups |
 | Mod Manager | View servers/logs and installed mods; install, update and remove mods through ContentDB |
-| Viewer | Read-only server status, logs, players, configuration, files and backups |
+| Viewer | Read-only server status, logs, players, configuration, files, backups and installed mods |
 
 Server scopes are checked by the backend on every server-specific API request. The server list also hides servers outside the account's scope. UI visibility is not used as an authorization boundary. Additional permissions are additive to role defaults; they cannot grant account management or Cloudflare tunnel administration. Only an Owner can create or manage dashboard accounts and assign the Owner role. The last active Owner cannot be disabled, demoted or deleted, and an account cannot delete or demote itself.
 
