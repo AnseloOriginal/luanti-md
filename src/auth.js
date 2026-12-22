@@ -3,7 +3,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { isIP } from 'node:net';
-import { DATA_DIR, getUserRecord, getUserRecords, saveUserRecord, getTotpRecord, saveTotpRecord, removeTotpRecord, getSetting } from './config.js';
+import { DATA_DIR, getUserRecord, getUserRecords, saveUserRecord, updateUserRecord, getTotpRecord, saveTotpRecord, removeTotpRecord, getSetting } from './config.js';
+import { authorizeRequest } from './permissions.js';
 import { encryptSecret, decryptSecret } from './secrets.js';
 import { newTotpSecret, totpUri, verifyTotp } from './totp.js';
 
@@ -47,10 +48,20 @@ export function setPassword(name, password) {
   saveUserRecord(name, hashPassword(String(password)));
 }
 export function ensureAdmin() {
-  if (getUserRecords().length > 0) return null;
+  const users = getUserRecords();
+  if (users.length > 0) {
+    if (!users.some(user => user.role === 'owner')) {
+      const first = users.find(user => user.username === 'admin') || users[0];
+      updateUserRecord(first.username, { role: 'owner', serverIds: ['*'] });
+    }
+    return null;
+  }
   const password = process.env.DASHBOARD_ADMIN_PASSWORD || crypto.randomBytes(18).toString('base64url');
-  setPassword('admin', password);
+  saveUserRecord('admin', hashPassword(password), { role: 'owner', active: true, serverIds: ['*'] });
   return process.env.DASHBOARD_ADMIN_PASSWORD ? '(from DASHBOARD_ADMIN_PASSWORD)' : password;
+}
+export function invalidateUserSessions(username) {
+  for (const [token, session] of sessions) if (session.user === username) sessions.delete(token);
 }
 function parseCookies(header = '') {
   const out = {};
@@ -89,6 +100,7 @@ function recordFailure(ip) {
 }
 export async function registerAuth(app) {
   app.decorateRequest('user', null);
+  app.decorateRequest('account', null);
   app.addHook('onRequest', async (req, reply) => {
     const url = req.url.split('?')[0];
     if (!url.startsWith('/api/')) return;
@@ -96,12 +108,23 @@ export async function registerAuth(app) {
     if (url === '/api/login' || url === '/api/session') return;
     const session = sessionFor(req);
     if (!session) return reply.code(401).send({ error: 'Sign in required' });
+    const account = getUserRecord(session.user);
+    if (!account?.active) {
+      sessions.delete(session.token);
+      return reply.code(401).send({ error: 'This dashboard account is disabled. Contact the owner.' });
+    }
     req.user = session.user;
+    req.account = account;
+    if (url !== '/api/logout' && url !== '/api/password' && !url.startsWith('/api/2fa/')) {
+      const access = authorizeRequest(account, req.method, url);
+      if (!access.allowed) return reply.code(403).send({ error: access.reason });
+    }
   });
   app.get('/api/session', async req => {
     const session = sessionFor(req);
-    const factor = session ? getTotpRecord(session.user) : null;
-    return { user: session ? session.user : null, totp: Boolean(factor?.enabled) };
+    const account = session ? getUserRecord(session.user) : null;
+    const factor = account?.active ? getTotpRecord(session.user) : null;
+    return { user: account?.active ? session.user : null, role: account?.role || null, totp: Boolean(factor?.enabled) };
   });
   // Unauthenticated route: keep its body tiny instead of the 28 MB limit used for uploads.
   app.post('/api/login', { bodyLimit: 4096 }, async (req, reply) => {
@@ -109,7 +132,7 @@ export async function registerAuth(app) {
     const name = String(username || ''), ip = clientIp(req);
     if (throttled(ip)) return reply.code(429).send({ error: 'Too many attempts. Try again in a few minutes.' });
     const user = getUserRecord(name);
-    const valid = verifyPassword(String(password || ''), user?.passwordHash || hashPassword('dummy-password-value')) && Boolean(user);
+    const valid = verifyPassword(String(password || ''), user?.passwordHash || hashPassword('dummy-password-value')) && Boolean(user?.active);
     if (!valid) { recordFailure(ip); return reply.code(401).send({ error: 'Wrong username or password' }); }
     const factor = getTotpRecord(name);
     if (factor?.enabled) {
