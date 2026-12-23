@@ -7,9 +7,9 @@ export default {
   mount(root) {
     const intro = el('p', { class: 'sub' }, 'Install and update Luanti games from public GitHub repositories. Game files are backed up before replacement; world data is kept separate.');
     const form = el('form', { class: 'setup-card game-source-form' });
-    const id = el('input', { class: 'field', required: true, maxlength: 32, placeholder: 'unchie', pattern: '[a-z0-9][a-z0-9_-]{0,31}' });
-    const name = el('input', { class: 'field', required: true, maxlength: 80, placeholder: 'UN & CHIE' });
-    const repository = el('input', { class: 'field', required: true, type: 'url', placeholder: 'https://github.com/owner/game' });
+    const id = el('input', { class: 'field', required: true, maxlength: 32, value: 'unchie', placeholder: 'unchie', pattern: '[a-z0-9][a-z0-9_-]{0,31}' });
+    const name = el('input', { class: 'field', required: true, maxlength: 80, value: 'UN & CHIE', placeholder: 'Game display name' });
+    const repository = el('input', { class: 'field', required: true, type: 'url', value: 'https://github.com/AnseloOriginal/UN-CHIE', placeholder: 'https://github.com/owner/game' });
     const branch = el('input', { class: 'field', required: true, value: 'main', maxlength: 120 });
     const formStatus = el('p', { class: 'sub' });
     const field = (label, input, hint) => el('label', { class: 'setup-field' }, el('span', {}, label), input, hint ? el('small', { class: 'sub' }, hint) : null);
