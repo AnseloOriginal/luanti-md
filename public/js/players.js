@@ -18,7 +18,7 @@ export default {
   mount(root, ctx) {
     const id = ctx.server.id;
     const readOnly = !(ctx.permissions || []).includes('players.manage');
-    const canManageMods = (ctx.permissions || []).includes('mods.manage');
+    const canManageMods = (ctx.permissions || []).includes('*') || (ctx.permissions || []).includes('mods.manage');
     let bridgeStatus = null;
     let bridgeBusy = false;
     let data = null;
