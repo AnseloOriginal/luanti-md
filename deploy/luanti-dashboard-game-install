@@ -6,50 +6,73 @@ STAGING_ROOT="$DATA_DIR/game-staging"
 BACKUP_ROOT="$DATA_DIR/game-backups"
 GAMES_DIR="/opt/luanti/luanti/games"
 
-GAME_ID="${1:-}"
-TOKEN="${2:-}"
+ACTION="${1:-}"
+GAME_ID="${2:-}"
+ARG="${3:-}"
 [[ "$GAME_ID" =~ ^[a-z0-9][a-z0-9_-]{0,31}$ && "$GAME_ID" != *..* ]] || { echo "Invalid game ID."; exit 2; }
-[[ "$TOKEN" =~ ^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$ ]] || { echo "Invalid staging token."; exit 2; }
 
 LOCK="/run/lock/luanti-dashboard-game-$GAME_ID.lock"
 exec 9>"$LOCK"
-flock -n 9 || { echo "An installation for this game is already running."; exit 8; }
+flock -n 9 || { echo "An operation for this game is already running."; exit 8; }
 
-STAGE="$STAGING_ROOT/$GAME_ID-$TOKEN/payload"
-[[ -d "$STAGE" && ! -L "$STAGE" ]] || { echo "Validated staging folder not found."; exit 3; }
-[[ -f "$STAGE/game.conf" && ! -L "$STAGE/game.conf" ]] || { echo "Staged content is not a Luanti game (game.conf missing)."; exit 4; }
-[[ -f "$STAGE/.luanti-md-source.json" && ! -L "$STAGE/.luanti-md-source.json" ]] || { echo "Game source metadata is missing."; exit 4; }
-if find "$STAGE" -type l -print -quit | grep -q .; then
-  echo "Symbolic links are not allowed in staged games."
-  exit 4
-fi
+case "$ACTION" in
+  list)
+    install -d -o root -g root -m 700 "$BACKUP_ROOT"
+    find "$BACKUP_ROOT" -mindepth 1 -maxdepth 1 -type d -name "$GAME_ID-*" -printf '%f\n' | sort -r | head -n 5
+    exit 0
+    ;;
+  install)
+    TOKEN="$ARG"
+    [[ "$TOKEN" =~ ^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$ ]] || { echo "Invalid staging token."; exit 2; }
+    STAGE="$STAGING_ROOT/$GAME_ID-$TOKEN/payload"
+    [[ -d "$STAGE" && ! -L "$STAGE" ]] || { echo "Validated staging folder not found."; exit 3; }
+    [[ -f "$STAGE/game.conf" && ! -L "$STAGE/game.conf" ]] || { echo "Staged content is not a Luanti game (game.conf missing)."; exit 4; }
+    [[ -f "$STAGE/.luanti-md-source.json" && ! -L "$STAGE/.luanti-md-source.json" ]] || { echo "Game source metadata is missing."; exit 4; }
+    if find "$STAGE" -type l -print -quit | grep -q .; then echo "Symbolic links are not allowed in staged games."; exit 4; fi
 
-install -d -o root -g root -m 755 "$GAMES_DIR"
-install -d -o root -g root -m 700 "$BACKUP_ROOT"
-TARGET="$GAMES_DIR/$GAME_ID"
-TEMP="$GAMES_DIR/.$GAME_ID-install-$TOKEN"
-BACKUP="$BACKUP_ROOT/$GAME_ID-$(date -u +%Y%m%dT%H%M%SZ)-$TOKEN"
-[[ ! -e "$TEMP" && ! -L "$TEMP" ]] || { echo "Temporary installation path already exists."; exit 5; }
-if [[ -L "$TARGET" ]]; then echo "Refusing to replace a symbolic-link game folder."; exit 5; fi
-if [[ -e "$TARGET" && ! -d "$TARGET" ]]; then echo "Existing game path is not a directory."; exit 5; fi
+    install -d -o root -g root -m 755 "$GAMES_DIR"
+    install -d -o root -g root -m 700 "$BACKUP_ROOT"
+    TARGET="$GAMES_DIR/$GAME_ID"
+    TEMP="$GAMES_DIR/.$GAME_ID-install-$TOKEN"
+    BACKUP="$BACKUP_ROOT/$GAME_ID-$(date -u +%Y%m%dT%H%M%SZ)-$TOKEN"
+    [[ ! -e "$TEMP" && ! -L "$TEMP" ]] || { echo "Temporary installation path already exists."; exit 5; }
+    if [[ -L "$TARGET" ]]; then echo "Refusing to replace a symbolic-link game folder."; exit 5; fi
+    if [[ -e "$TARGET" && ! -d "$TARGET" ]]; then echo "Existing game path is not a directory."; exit 5; fi
 
-cleanup() { rm -rf -- "$TEMP"; }
-trap cleanup EXIT
-cp -a -- "$STAGE" "$TEMP"
-[[ -f "$TEMP/game.conf" && ! -L "$TEMP/game.conf" ]] || { echo "Copied game failed validation."; exit 6; }
-
-if [[ -d "$TARGET" ]]; then
-  mv -- "$TARGET" "$BACKUP"
-fi
-if ! mv -- "$TEMP" "$TARGET"; then
-  if [[ -d "$BACKUP" && ! -e "$TARGET" ]]; then mv -- "$BACKUP" "$TARGET"; fi
-  echo "Could not activate new game; previous version restored."
-  exit 7
-fi
-trap - EXIT
-
-# Keep the five most recent backups per game; leave the current installation untouched.
-find "$BACKUP_ROOT" -mindepth 1 -maxdepth 1 -type d -name "$GAME_ID-*" -printf '%T@ %p\n' |
-  sort -nr | tail -n +6 | cut -d' ' -f2- | while IFS= read -r old; do rm -rf -- "$old"; done
-
-echo "Installed $GAME_ID successfully. Previous version backup: ${BACKUP##*/}"
+    cleanup() { rm -rf -- "$TEMP"; }
+    trap cleanup EXIT
+    cp -a -- "$STAGE" "$TEMP"
+    [[ -f "$TEMP/game.conf" && ! -L "$TEMP/game.conf" ]] || { echo "Copied game failed validation."; exit 6; }
+    if [[ -d "$TARGET" ]]; then mv -- "$TARGET" "$BACKUP"; fi
+    if ! mv -- "$TEMP" "$TARGET"; then
+      if [[ -d "$BACKUP" && ! -e "$TARGET" ]]; then mv -- "$BACKUP" "$TARGET"; fi
+      echo "Could not activate new game; previous version restored."
+      exit 7
+    fi
+    trap - EXIT
+    find "$BACKUP_ROOT" -mindepth 1 -maxdepth 1 -type d -name "$GAME_ID-*" -printf '%T@ %p\n' |
+      sort -nr | tail -n +6 | cut -d' ' -f2- | while IFS= read -r old; do rm -rf -- "$old"; done
+    echo "Installed $GAME_ID successfully. Previous version backup: ${BACKUP##*/}"
+    ;;
+  rollback)
+    BACKUP_NAME="$ARG"
+    [[ "$BACKUP_NAME" =~ ^${GAME_ID}-[0-9]{8}T[0-9]{6}Z-[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$ ]] || { echo "Invalid backup identifier."; exit 2; }
+    BACKUP="$BACKUP_ROOT/$BACKUP_NAME"
+    TARGET="$GAMES_DIR/$GAME_ID"
+    [[ -d "$BACKUP" && ! -L "$BACKUP" && -f "$BACKUP/game.conf" && ! -L "$BACKUP/game.conf" ]] || { echo "Game backup is missing or invalid."; exit 3; }
+    [[ -d "$TARGET" && ! -L "$TARGET" ]] || { echo "Current game folder is missing or unsafe."; exit 4; }
+    TOKEN="$(cat /proc/sys/kernel/random/uuid)"
+    CURRENT_BACKUP="$BACKUP_ROOT/$GAME_ID-$(date -u +%Y%m%dT%H%M%SZ)-$TOKEN"
+    mv -- "$TARGET" "$CURRENT_BACKUP"
+    if ! mv -- "$BACKUP" "$TARGET"; then
+      mv -- "$CURRENT_BACKUP" "$TARGET"
+      echo "Rollback failed; current game restored."
+      exit 7
+    fi
+    echo "Restored $GAME_ID from $BACKUP_NAME. Previous current version retained as ${CURRENT_BACKUP##*/}."
+    ;;
+  *)
+    echo "Usage: $0 {install GAME_ID TOKEN|list GAME_ID|rollback GAME_ID BACKUP_NAME}"
+    exit 2
+    ;;
+esac
