@@ -63,7 +63,7 @@ test('application boots, serves the UI, authenticates and protects management ro
   const poolSaved = await app.inject({
     method:'PUT', url:'/api/networking', headers:{ cookie, 'x-requested-with':'ldm' },
     payload:{ tunnels:[
-      { slot:1, name:'Survival', publicHostname:'survival.example.com', publicIp:'203.0.113.10', publicPort:30001, configured:true, serverId:'survival' },
+      { slot:1, name:'Survival', publicHostname:'survival.example.com', publicIp:'203.0.113.10', publicPort:30001, localPort:30001, configured:true, serverId:'survival' },
       { slot:2, configured:false, serverId:null },
       { slot:3, configured:false, serverId:null },
       { slot:4, configured:false, serverId:null },
@@ -76,8 +76,8 @@ test('application boots, serves the UI, authenticates and protects management ro
   const duplicateAssignment = await app.inject({
     method:'PUT', url:'/api/networking', headers:{ cookie, 'x-requested-with':'ldm' },
     payload:{ tunnels:[
-      { slot:1, name:'Survival', publicHostname:'survival.example.com', publicPort:30001, configured:true, serverId:'survival' },
-      { slot:2, name:'Duplicate', publicHostname:'duplicate.example.com', publicPort:30002, configured:true, serverId:'survival' },
+      { slot:1, name:'Survival', publicHostname:'survival.example.com', publicPort:30001, localPort:30001, configured:true, serverId:'survival' },
+      { slot:2, name:'Duplicate', publicHostname:'duplicate.example.com', publicPort:30002, localPort:30002, configured:true, serverId:'survival' },
       { slot:3, configured:false }, { slot:4, configured:false },
     ] },
   });
