@@ -240,54 +240,9 @@ export default async function gamesRoutes(app) {
     if (!validGameId(id)) return reply.code(400).send({ error: 'Invalid game ID.' });
     try {
       const { stdout } = await exec('sudo', ['-n', INSTALL_HELPER, 'list', id], { timeout: 15000, maxBuffer: 65536 });
-      const pattern = new RegExp('^' + id + '-[0-9]{8}T[0-9]{6}Z-[a-f0-9-]{36}
-    const id = req.params.id;
-    if (!validGameId(id)) return reply.code(400).send({ error: 'Invalid game ID.' });
-    let work = null;
-    try {
-      const source = (await readSources()).find(item => item.id === id);
-      if (!source) return reply.code(404).send({ error: 'No GitHub source is configured for this game.' });
-      await assertGameStopped(id);
-      const latest = await githubCommit(source);
-      const installed = await installedInfo(id);
-      if (installed.installed && installed.commit === latest.sha) return reply.code(409).send({ error: 'This game is already up to date.' });
-      const token = randomUUID();
-      source.latestSha = latest.sha;
-      const staged = await downloadAndExtract({ ...source, latestSha: latest.sha }, id, token);
-      work = staged.work;
-      await exec('sudo', ['-n', INSTALL_HELPER, 'install', id, token], { timeout: 120000, maxBuffer: 1024 * 1024 });
-      await fs.rm(work, { recursive: true, force: true });
-      work = null;
-      audit(req.user, null, `GitHub game ${installed.installed ? 'updated' : 'installed'}: ${id} at ${latest.sha}`);
-      return { ok: true, id, commit: latest.sha, message: latest.message, backupRetained: installed.installed };
-    } catch (error) {
-      req.log.error({ err: error, gameId: id }, 'GitHub game installation failed');
-      if (work) await fs.rm(work, { recursive: true, force: true }).catch(() => {});
-      const detail = String(error.stderr || error.message || '');
-      if (detail.includes('sudo') || detail.includes('not permitted') || detail.includes('not found')) {
-        return reply.code(503).send({ error: 'The game installer helper is not installed or permitted. Follow the one-time GitHub game updater setup instructions.' });
-      }
-      return reply.code(detail.startsWith('Stop server') ? 409 : 400).send({ error: detail || 'Game update failed.' });
-    }
-  });
-
-  app.delete('/api/games/:id', async (req, reply) => {
-    const id = req.params.id;
-    if (!validGameId(id)) return reply.code(400).send({ error: 'Invalid game ID.' });
-    try {
-      const sources = await readSources();
-      const next = sources.filter(item => item.id !== id);
-      if (next.length === sources.length) return reply.code(404).send({ error: 'GitHub source not found.' });
-      await writeSources(next);
-      audit(req.user, null, `GitHub game source removed: ${id}; installed game files were left untouched`);
-      return { ok: true, filesRemoved: false };
-    } catch (error) {
-      return reply.code(400).send({ error: error.message });
-    }
-  });
-}
-);
-      return { backups: String(stdout).split(/\\r?\\n/).map(value => value.trim()).filter(value => pattern.test(value)) };
+      const pattern = new RegExp('^' + id + '-[0-9]{8}T[0-9]{6}Z-[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$');
+      const backups = String(stdout).split(/\r?\n/).map(value => value.trim()).filter(value => pattern.test(value));
+      return { backups };
     } catch (error) {
       req.log.error({ err: error, gameId: id }, 'Could not list game backups');
       return reply.code(503).send({ error: 'Could not read game backups. Check the root-owned game installer helper and sudoers rule.' });
@@ -298,61 +253,18 @@ export default async function gamesRoutes(app) {
     const id = req.params.id;
     const backup = String(req.body?.backup || '');
     if (!validGameId(id)) return reply.code(400).send({ error: 'Invalid game ID.' });
-    const pattern = new RegExp('^' + id + '-[0-9]{8}T[0-9]{6}Z-[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}
-    const id = req.params.id;
-    if (!validGameId(id)) return reply.code(400).send({ error: 'Invalid game ID.' });
-    let work = null;
-    try {
-      const source = (await readSources()).find(item => item.id === id);
-      if (!source) return reply.code(404).send({ error: 'No GitHub source is configured for this game.' });
-      await assertGameStopped(id);
-      const latest = await githubCommit(source);
-      const installed = await installedInfo(id);
-      if (installed.installed && installed.commit === latest.sha) return reply.code(409).send({ error: 'This game is already up to date.' });
-      const token = randomUUID();
-      source.latestSha = latest.sha;
-      const staged = await downloadAndExtract({ ...source, latestSha: latest.sha }, id, token);
-      work = staged.work;
-      await exec('sudo', ['-n', INSTALL_HELPER, id, token], { timeout: 120000, maxBuffer: 1024 * 1024 });
-      await fs.rm(work, { recursive: true, force: true });
-      work = null;
-      audit(req.user, null, `GitHub game ${installed.installed ? 'updated' : 'installed'}: ${id} at ${latest.sha}`);
-      return { ok: true, id, commit: latest.sha, message: latest.message, backupRetained: installed.installed };
-    } catch (error) {
-      req.log.error({ err: error, gameId: id }, 'GitHub game installation failed');
-      if (work) await fs.rm(work, { recursive: true, force: true }).catch(() => {});
-      const detail = String(error.stderr || error.message || '');
-      if (detail.includes('sudo') || detail.includes('not permitted') || detail.includes('not found')) {
-        return reply.code(503).send({ error: 'The game installer helper is not installed or permitted. Follow the one-time GitHub game updater setup instructions.' });
-      }
-      return reply.code(detail.startsWith('Stop server') ? 409 : 400).send({ error: detail || 'Game update failed.' });
-    }
-  });
-
-  app.delete('/api/games/:id', async (req, reply) => {
-    const id = req.params.id;
-    if (!validGameId(id)) return reply.code(400).send({ error: 'Invalid game ID.' });
-    try {
-      const sources = await readSources();
-      const next = sources.filter(item => item.id !== id);
-      if (next.length === sources.length) return reply.code(404).send({ error: 'GitHub source not found.' });
-      await writeSources(next);
-      audit(req.user, null, `GitHub game source removed: ${id}; installed game files were left untouched`);
-      return { ok: true, filesRemoved: false };
-    } catch (error) {
-      return reply.code(400).send({ error: error.message });
-    }
-  });
-}
-);
+    const pattern = new RegExp('^' + id + '-[0-9]{8}T[0-9]{6}Z-[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$');
     if (!pattern.test(backup)) return reply.code(400).send({ error: 'Invalid backup identifier.' });
     try {
       await assertGameStopped(id);
       await exec('sudo', ['-n', INSTALL_HELPER, 'rollback', id, backup], { timeout: 120000, maxBuffer: 65536 });
-      audit(req.user, null, `GitHub game rolled back: ${id} from ${backup}`);
+      audit(req.user, null, 'GitHub game rolled back: ' + id + ' from ' + backup);
       return { ok: true, id, backup };
     } catch (error) {
       const detail = String(error.stderr || error.message || '');
+      if (detail.includes('sudo') || detail.includes('not permitted') || detail.includes('not found')) {
+        return reply.code(503).send({ error: 'The game installer helper is not installed or permitted.' });
+      }
       return reply.code(detail.startsWith('Stop server') ? 409 : 400).send({ error: detail || 'Game rollback failed.' });
     }
   });
@@ -369,13 +281,12 @@ export default async function gamesRoutes(app) {
       const installed = await installedInfo(id);
       if (installed.installed && installed.commit === latest.sha) return reply.code(409).send({ error: 'This game is already up to date.' });
       const token = randomUUID();
-      source.latestSha = latest.sha;
       const staged = await downloadAndExtract({ ...source, latestSha: latest.sha }, id, token);
       work = staged.work;
-      await exec('sudo', ['-n', INSTALL_HELPER, id, token], { timeout: 120000, maxBuffer: 1024 * 1024 });
+      await exec('sudo', ['-n', INSTALL_HELPER, 'install', id, token], { timeout: 120000, maxBuffer: 1024 * 1024 });
       await fs.rm(work, { recursive: true, force: true });
       work = null;
-      audit(req.user, null, `GitHub game ${installed.installed ? 'updated' : 'installed'}: ${id} at ${latest.sha}`);
+      audit(req.user, null, 'GitHub game ' + (installed.installed ? 'updated' : 'installed') + ': ' + id + ' at ' + latest.sha);
       return { ok: true, id, commit: latest.sha, message: latest.message, backupRetained: installed.installed };
     } catch (error) {
       req.log.error({ err: error, gameId: id }, 'GitHub game installation failed');
@@ -396,7 +307,7 @@ export default async function gamesRoutes(app) {
       const next = sources.filter(item => item.id !== id);
       if (next.length === sources.length) return reply.code(404).send({ error: 'GitHub source not found.' });
       await writeSources(next);
-      audit(req.user, null, `GitHub game source removed: ${id}; installed game files were left untouched`);
+      audit(req.user, null, 'GitHub game source removed: ' + id + '; installed game files were left untouched');
       return { ok: true, filesRemoved: false };
     } catch (error) {
       return reply.code(400).send({ error: error.message });
