@@ -13,6 +13,7 @@ import users from './users.js';
 import playit from './playit.js';
 import networking from './networking.js';
 import updater from './updater.js';
+import games from './games.js';
 
 const TABS = [overview, players, logs, config, files, contentdb, backups, manage, tunnel];
 const TAB_PERMISSION = {
@@ -103,6 +104,13 @@ function route(){
     renderRail();
     return;
   }
+  if(id==='games'){
+    if(S.role !== 'owner'){location.hash = S.servers[0] ? '#/'+S.servers[0].id+'/overview' : '#/setup';return;}
+    stopView();S.serverId=null;S.tabId='games';clear(S.ui.main);
+    const header=el('header',{class:'head'},el('div',{class:'head-title'},el('h1',{},'GitHub games')));
+    const panel=el('div',{id:'panel'});S.ui.main.append(header,panel);
+    S.view=games.mount(panel);renderRail();return;
+  }
   if(id==='update'){
     if(S.role !== 'owner'){location.hash = S.servers[0] ? '#/'+S.servers[0].id+'/overview' : '#/setup';return;}
     stopView();S.serverId=null;S.tabId='update';clear(S.ui.main);
@@ -175,6 +183,7 @@ function renderRail(){
   if (S.role === 'owner') {
     S.ui.railList.append(el('li',{class:'rail-divider'},'Administration'));
     S.ui.railList.append(el('li',{},el('a',{class:'rail-link',href:'#/update','aria-current':S.tabId==='update'?'page':null},el('span',{class:'dot state-unknown'}),'Updates')));
+    S.ui.railList.append(el('li',{},el('a',{class:'rail-link',href:'#/games','aria-current':S.tabId==='games'?'page':null},el('span',{class:'dot state-unknown'}),'Games')));
   }
   if (can('tunnel.read')) {
     S.ui.railList.append(el('li', { class:'rail-divider' }, 'Infrastructure'));

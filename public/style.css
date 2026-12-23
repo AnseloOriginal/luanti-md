@@ -217,3 +217,15 @@ button.slot:hover { background: #3a6bcb; }
 @media(max-width:850px) { .tunnel-pool { grid-template-columns:1fr; } }
 
 .tunnel-pool > .tunnel-slot { margin-top:0; }
+
+
+/* ---------- GitHub game manager ---------- */
+.game-list { display:grid; gap:12px; max-width:1000px; margin-top:14px; }
+.game-card { padding:16px; background:var(--paper); border:2px solid var(--ink); min-width:0; }
+.game-card h3 { margin:0 0 6px; }
+.game-card .sub { overflow-wrap:anywhere; margin-bottom:7px; }
+.game-card .controls { flex-wrap:wrap; margin-top:12px; }
+.game-source-form { margin-bottom:28px; }
+
+.game-backups { margin-top:12px; padding-top:10px; border-top:1px solid var(--line); display:grid; gap:8px; }
+.game-backup-list { display:flex; flex-wrap:wrap; gap:6px; }

@@ -18,6 +18,7 @@ import playitRoutes from './routes/playit.js';
 import networkRoutes from './routes/network.js';
 import networkingRoutes from './routes/networking.js';
 import updateRoutes from './routes/update.js';
+import gamesRoutes from './routes/games.js';
 
 export async function buildApp(options = {}) {
   const app = Fastify({
@@ -50,6 +51,7 @@ export async function buildApp(options = {}) {
   await app.register(networkRoutes);
   await app.register(networkingRoutes);
   await app.register(updateRoutes);
+  await app.register(gamesRoutes);
   await app.register(fastifyStatic, { root: path.join(ROOT, 'public') });
 
   const firstPassword = ensureAdmin();

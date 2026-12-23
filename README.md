@@ -101,6 +101,42 @@ The dashboard user must match the account in the sudoers example. If it is not `
 
 The Players tab reports whether the bundled `dashboard_bridge` mod is installed and enabled. Owners, Administrators and Mod Managers can install or update it directly from that tab. The server must be stopped first. The dashboard copies the version shipped with its checkout into the server's configured mods directory, enables it in `world.mt`, and moves an existing version into `.luanti-md-removed` before replacing it. No ContentDB download is needed. Start the world after installation; live player data appears after the mod starts writing its heartbeat.
 
+## GitHub game management
+
+The Owner can add public GitHub repositories from the Games page. Each source has a Luanti game folder ID, display name, repository URL and branch. The dashboard checks the branch commit, downloads the GitHub archive, rejects unsafe paths and symbolic links, and verifies that the archive contains a valid game.conf. The game is installed under /opt/luanti/luanti/games/<game-id>.
+
+Before replacing a game, the dashboard checks registered worlds and refuses the update while any server using that game is running. Stop all worlds using the game first. The previous game folder is retained under /var/lib/luanti-md/game-backups (five most recent backups per game). World folders, maps, player data and server configuration are not modified. Removing a GitHub source only removes update tracking; it does not uninstall the game.
+
+This requires a one-time root-owned installer helper and sudoers rule. For this host (ansel, dashboard data at /var/lib/luanti-md):
+
+```bash
+cd /opt/luanti/luanti-md
+sudo install -o root -g root -m 755 deploy/luanti-dashboard-game-install /usr/local/sbin/luanti-dashboard-game-install
+sudo install -o root -g root -m 440 deploy/sudoers-game-install.example /etc/sudoers.d/luanti-dashboard-games
+sudo visudo -cf /etc/sudoers.d/luanti-dashboard-games
+sudo mkdir -p /opt/luanti/luanti/games
+sudo chown root:root /opt/luanti/luanti/games
+sudo chmod 755 /opt/luanti/luanti/games
+sudo systemctl edit luanti-dashboard.service
+```
+
+In the systemd override editor, preserve the existing ReadWritePaths entries and add these two lines:
+
+```ini
+[Service]
+ReadWritePaths=/etc/systemd/system
+ReadWritePaths=/opt/luanti/luanti/games
+```
+
+The first path is the existing world-service provisioning exception; keep it if already configured. Then run:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl restart luanti-dashboard.service
+```
+
+The helper accepts only explicit install, list and rollback actions with validated game IDs, staging tokens or backup identifiers. It can only install into the configured Luanti games directory; it does not provide a general root shell. The game updater currently supports public GitHub repositories and does not run repository scripts or build steps.
+
 ## File manager
 
 The Files tab is restricted to the registered server's world directory, its sibling world-library directory (for uploading new world folders), and, when configured, its server mods directory. It rejects path traversal and symbolic links. It supports browsing, text editing, folder creation, file deletion, individual uploads up to 20 MB, and directory uploads (useful for complete mod folders and importing a world folder into the world library). It is not a general-purpose Ubuntu filesystem browser. ZIP world import is available from the World library view. ZIP uploads are limited to 20 MB, 1,000 entries and 256 MB uncompressed; symbolic links, traversal paths and existing destination folders are rejected. Imported worlds are not automatically registered or started.
