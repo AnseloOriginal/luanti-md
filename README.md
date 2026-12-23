@@ -5,11 +5,11 @@ A lightweight web dashboard for managing Luanti servers on Linux. It runs on the
 ## Current capabilities
 
 - Server status and systemd start / stop / restart
-- Live logs, player management, broadcasts and registered-player list
+- Live logs, player management, broadcasts and registered-player list; one-click install/update of the bundled dashboard_bridge mod
 - Luanti configuration editor with backup and concurrent-edit protection
 - Cloudflare Tunnel setup, DNS routing, verified cloudflared installation and connector supervision (requires TOTP)
 - Owner-managed four-slot Playit UDP tunnel pool, world assignments, shared agent monitoring and per-world public endpoint/announcement controls
-- Dashboard-first server registration and editing with discovery of common world, config and systemd locations
+- Dashboard-first server registration and editing with discovery of common world, config and systemd locations; automatic per-world systemd unit provisioning on the configured Luanti worlds directory
 - SQLite-backed server registry and administrator credentials; existing \`servers.json\` and \`users.json\` are migrated automatically on first launch
 - Manual and scheduled compressed world backups, history, download, retention and safe restore (requires the Luanti service to be stopped for restore; a safety backup is made first)
 - World and server-mod file manager: browse, upload files or complete folders (20 MB per file), edit text files (2 MB), create folders and delete files
@@ -76,6 +76,30 @@ Open the ContentDB tab for a registered server. Search for a mod and install it;
 Mods installed through ContentDB have their package author, package name and release ID recorded in \`mod.conf\`, matching Luanti's ContentDB metadata convention. The dashboard checks those tracked packages for newer releases. Mods installed manually before this metadata was added remain visible and removable, but cannot be updated through ContentDB until reinstalled from ContentDB.
 
 Removal is blocked when another installed mod declares the target as a hard dependency. A removed folder is moved to \`.luanti-md-removed\` under the configured mods directory instead of being permanently deleted. Keep in mind that this recovery folder is not a Luanti mod folder and is not automatically restored by the dashboard.
+
+
+## Per-world systemd services (Ubuntu host)
+
+When a new world under `/opt/luanti/luanti/worlds/` is registered, the dashboard provisions and enables a separate `luanti-<id>.service`. It does not start the world automatically; use that world's Start button. Each service has its own world path and log at `/var/log/luanti-<id>.log`. The existing manually configured `luanti.service` is left untouched, so an existing world such as `sbz` can continue using it.
+
+This requires a one-time installation of two root-owned helpers. The provisioner only accepts validated IDs and real world directories inside `/opt/luanti/luanti/worlds`; it reads the game's ID from `world.mt` and writes a fixed service template. The control helper only permits start, stop, restart or status for a validated generated world ID. Neither helper grants the dashboard arbitrary root shell access.
+
+For the current host (`ansel`, dashboard checkout `/opt/luanti/luanti-md`), run once:
+
+```bash
+cd /opt/luanti/luanti-md
+sudo install -o root -g root -m 755 deploy/luanti-dashboard-provision /usr/local/sbin/luanti-dashboard-provision
+sudo install -o root -g root -m 755 deploy/luanti-dashboard-service-control /usr/local/sbin/luanti-dashboard-service-control
+sudo install -o root -g root -m 440 deploy/sudoers-world-services.example /etc/sudoers.d/luanti-dashboard-worlds
+sudo visudo -cf /etc/sudoers.d/luanti-dashboard-worlds
+sudo systemctl daemon-reload
+```
+
+The dashboard user must match the account in the sudoers example. If it is not `ansel`, edit that file before installing. For an already registered world whose generated unit is stale or missing, open its server settings and save it again; a generated `luanti-<id>.service` name is repaired automatically. The legacy `luanti.service` is intentionally preserved.
+
+## dashboard_bridge mod
+
+The Players tab reports whether the bundled `dashboard_bridge` mod is installed and enabled. Owners, Administrators and Mod Managers can install or update it directly from that tab. The server must be stopped first. The dashboard copies the version shipped with its checkout into the server's configured mods directory, enables it in `world.mt`, and moves an existing version into `.luanti-md-removed` before replacing it. No ContentDB download is needed. Start the world after installation; live player data appears after the mod starts writing its heartbeat.
 
 ## File manager
 
