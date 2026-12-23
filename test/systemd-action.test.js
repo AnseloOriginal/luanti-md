@@ -20,3 +20,27 @@ test('user service actions use systemctl --user without sudo', () => {
     args:['--user','restart','luanti-user.service'],
   });
 });
+
+test('generated per-world services use the validated dashboard service-control helper', () => {
+  assert.deepEqual(serviceActionInvocation({
+    id: 'gggg',
+    unit: 'luanti-gggg.service',
+    systemd: 'system',
+    worldDir: '/opt/luanti/luanti/worlds/gggg',
+  }, 'start'), {
+    command: 'sudo',
+    args: ['-n', '/usr/local/sbin/luanti-dashboard-service-control', 'start', 'gggg'],
+  });
+});
+
+test('legacy luanti.service continues using its explicit systemctl sudo rule', () => {
+  assert.deepEqual(serviceActionInvocation({
+    id: 'sbz',
+    unit: 'luanti.service',
+    systemd: 'system',
+    worldDir: '/opt/luanti/luanti/worlds/sbz',
+  }, 'stop'), {
+    command: 'sudo',
+    args: ['-n', '/usr/bin/systemctl', 'stop', 'luanti.service'],
+  });
+});
