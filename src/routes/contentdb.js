@@ -256,7 +256,7 @@ export default async function contentDbRoutes(app) {
       if (!st.isDirectory() || st.isSymbolicLink()) throw new Error('dashboard_bridge path is not a safe directory');
       installed = true;
       const conf = await fs.readFile(path.join(target, 'mod.conf'), 'utf8');
-      version = conf.match(/^\\s*version\\s*=\\s*(.+)$/m)?.[1]?.trim() || null;
+      version = conf.match(/^\s*version\s*=\s*(.+)$/m)?.[1]?.trim() || null;
     } catch (error) {
       if (error.code !== 'ENOENT') throw error;
     }
@@ -264,9 +264,9 @@ export default async function contentDbRoutes(app) {
     const metaStat = await fs.lstat(worldMeta);
     if (!metaStat.isFile() || metaStat.isSymbolicLink()) throw new Error('world.mt is not a regular file');
     const meta = await fs.readFile(worldMeta, 'utf8');
-    const enabled = /^\\s*load_mod_dashboard_bridge\\s*=\\s*true\\s*$/mi.test(meta);
+    const enabled = /^\s*load_mod_dashboard_bridge\s*=\s*true\s*$/mi.test(meta);
     const bundledConf = await fs.readFile(path.join(ROOT, 'mod', 'dashboard_bridge', 'mod.conf'), 'utf8');
-    const bundledVersion = bundledConf.match(/^\\s*version\\s*=\\s*(.+)$/m)?.[1]?.trim() || null;
+    const bundledVersion = bundledConf.match(/^\s*version\s*=\s*(.+)$/m)?.[1]?.trim() || null;
     return { installed, enabled, version, bundledVersion };
   }
 
@@ -320,9 +320,9 @@ export default async function contentDbRoutes(app) {
       const oldMeta = await fs.readFile(worldMeta, 'utf8');
       const metaStat = await fs.stat(worldMeta);
       const line = 'load_mod_dashboard_bridge = true';
-      const nextMeta = /^\\s*load_mod_dashboard_bridge\\s*=.*$/mi.test(oldMeta)
-        ? oldMeta.replace(/^\\s*load_mod_dashboard_bridge\\s*=.*$/mi, line)
-        : oldMeta + (oldMeta.endsWith('\\n') || oldMeta.length === 0 ? '' : '\\n') + line + '\\n';
+      const nextMeta = /^\s*load_mod_dashboard_bridge\s*=.*$/mi.test(oldMeta)
+        ? oldMeta.replace(/^\s*load_mod_dashboard_bridge\s*=.*$/mi, line)
+        : oldMeta + (oldMeta.endsWith('\n') || oldMeta.length === 0 ? '' : '\n') + line + '\n';
       const tempMeta = worldMeta + '.dashboard-bridge-' + randomUUID();
       try {
         await fs.writeFile(tempMeta, nextMeta, { mode: metaStat.mode });
