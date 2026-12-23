@@ -226,3 +226,6 @@ button.slot:hover { background: #3a6bcb; }
 .game-card .sub { overflow-wrap:anywhere; margin-bottom:7px; }
 .game-card .controls { flex-wrap:wrap; margin-top:12px; }
 .game-source-form { margin-bottom:28px; }
+
+.game-backups { margin-top:12px; padding-top:10px; border-top:1px solid var(--line); display:grid; gap:8px; }
+.game-backup-list { display:flex; flex-wrap:wrap; gap:6px; }
