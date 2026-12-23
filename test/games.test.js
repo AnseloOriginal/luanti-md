@@ -31,9 +31,11 @@ test('branches reject traversal and malformed refs', () => {
   for (const value of ['../main', '/main', 'main/', 'a//b', 'a..b', 'main;id']) assert.equal(validBranch(value), false);
 });
 
-test('game.conf must provide a game name', () => {
-  assert.equal(parseGameConfig('name = UN & CHIE\ndescription = game\n'), 'UN & CHIE');
-  assert.throws(() => parseGameConfig('description = no name\n'));
+test('game.conf accepts Luanti title and legacy name fields', () => {
+  assert.equal(parseGameConfig('title = UN & CHIE\ndescription = game\n'), 'UN & CHIE');
+  assert.equal(parseGameConfig('name = Legacy Game\ndescription = game\n'), 'Legacy Game');
+  assert.equal(parseGameConfig('title = Preferred Title\nname = Legacy Name\n'), 'Preferred Title');
+  assert.throws(() => parseGameConfig('description = no title or name\n'));
 });
 
 test('GitHub game management endpoints are Owner-only', () => {
