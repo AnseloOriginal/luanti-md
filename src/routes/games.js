@@ -255,7 +255,7 @@ export default async function gamesRoutes(app) {
       source.latestSha = latest.sha;
       const staged = await downloadAndExtract({ ...source, latestSha: latest.sha }, id, token);
       work = staged.work;
-      await exec('sudo', ['-n', INSTALL_HELPER, id, token], { timeout: 120000, maxBuffer: 1024 * 1024 });
+      await exec('sudo', ['-n', INSTALL_HELPER, 'install', id, token], { timeout: 120000, maxBuffer: 1024 * 1024 });
       await fs.rm(work, { recursive: true, force: true });
       work = null;
       audit(req.user, null, `GitHub game ${installed.installed ? 'updated' : 'installed'}: ${id} at ${latest.sha}`);
