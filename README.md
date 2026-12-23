@@ -126,9 +126,10 @@ In the systemd override editor, preserve the existing ReadWritePaths entries and
 [Service]
 ReadWritePaths=/etc/systemd/system
 ReadWritePaths=/opt/luanti/luanti/games
+ReadWritePaths=/run/lock
 ```
 
-The first path is the existing world-service provisioning exception; keep it if already configured. Then run:
+The first path is the existing world-service provisioning exception; keep it if already configured. The final path allows the root-owned game installer to create its per-game lock file inside the dashboard's systemd sandbox. Then run:
 
 ```bash
 sudo systemctl daemon-reload
