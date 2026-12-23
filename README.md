@@ -135,7 +135,7 @@ sudo systemctl daemon-reload
 sudo systemctl restart luanti-dashboard.service
 ```
 
-The helper accepts only a validated game ID and staging token. It can only install into the configured Luanti games directory; it does not provide a general root shell. The game updater currently supports public GitHub repositories and does not run repository scripts or build steps.
+The helper accepts only explicit install, list and rollback actions with validated game IDs, staging tokens or backup identifiers. It can only install into the configured Luanti games directory; it does not provide a general root shell. The game updater currently supports public GitHub repositories and does not run repository scripts or build steps.
 
 ## File manager
 
