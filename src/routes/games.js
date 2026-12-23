@@ -19,7 +19,6 @@ const STAGING_DIR = path.join(DATA_DIR, 'game-staging');
 const MAX_ARCHIVE = 128 * 1024 * 1024;
 const MAX_UNPACKED = 512 * 1024 * 1024;
 const GAME_ID = /^[a-z0-9][a-z0-9_-]{0,31}$/;
-const OWNER_REPO = /^[A-Za-z0-9_.-]{1,100}$/;
 const BRANCH = /^[A-Za-z0-9._/-]{1,120}$/;
 
 export function validGameId(value) { return typeof value === 'string' && GAME_ID.test(value) && !value.includes('..'); }
