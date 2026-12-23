@@ -92,7 +92,7 @@ function requiredPermission(method, pathname) {
     if (method === 'GET') return 'backups.read';
     return 'backups.manage';
   }
-  if (tail === 'mods' || tail === 'contentdb/search') return method === 'GET' ? 'mods.read' : 'mods.manage';
+  if (tail === 'mods' || tail === 'contentdb/search' || tail === 'dashboard-bridge') return method === 'GET' ? 'mods.read' : 'mods.manage';
   if (tail.startsWith('contentdb/') || tail.startsWith('mods/')) return 'mods.manage';
   if (tail === 'world-import') return 'world.manage';
   return null;
