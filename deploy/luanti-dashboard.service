@@ -14,7 +14,7 @@ RestartSec=3
 # Do not enable NoNewPrivileges here: the dashboard calls "sudo systemctl" to control servers.
 PrivateTmp=true
 ProtectHome=read-only
-ReadWritePaths=/var/lib/luanti-md /home/luanti/.minetest
+ReadWritePaths=/var/lib/luanti-md /home/luanti/.minetest /opt/luanti/luanti/games
 
 [Install]
 WantedBy=multi-user.target
