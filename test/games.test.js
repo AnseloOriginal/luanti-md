@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizeRepository, validGameId, validBranch, parseGameConfig } from '../src/routes/games.js';
+import { authorizeRequest } from '../src/permissions.js';
 
 test('game IDs are safe Luanti folder names', () => {
   assert.equal(validGameId('unchie'), true);
@@ -28,4 +29,15 @@ test('branches reject traversal and malformed refs', () => {
 test('game.conf must provide a game name', () => {
   assert.equal(parseGameConfig('name = UN & CHIE\ndescription = game\n'), 'UN & CHIE');
   assert.throws(() => parseGameConfig('description = no name\n'));
+});
+
+test('GitHub game management endpoints are Owner-only', () => {
+  for (const method of ['GET', 'POST', 'DELETE']) {
+    assert.equal(authorizeRequest({ role: 'owner', active: true }, method, '/api/games').allowed, true);
+    assert.equal(authorizeRequest({ role: 'owner', active: true }, method, '/api/games/unchie/update').allowed, true);
+    for (const role of ['admin', 'operator', 'mod_manager', 'viewer']) {
+      assert.equal(authorizeRequest({ role, active: true }, method, '/api/games').allowed, false);
+      assert.equal(authorizeRequest({ role, active: true }, method, '/api/games/unchie/update').allowed, false);
+    }
+  }
 });
