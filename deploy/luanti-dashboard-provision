@@ -3,7 +3,9 @@ set -euo pipefail
 
 ID="${1:-}"
 WORLD="${2:-}"
+PORT="${3:-30000}"
 [[ "$ID" =~ ^[a-z0-9][a-z0-9-]{0,31}$ ]] || { echo "Invalid server ID" >&2; exit 2; }
+[[ "$PORT" =~ ^[0-9]{1,5}$ ]] && (( PORT >= 1024 && PORT <= 65535 )) || { echo "Invalid local port" >&2; exit 2; }
 [[ "$WORLD" == /opt/luanti/luanti/worlds/* ]] || { echo "World must be inside /opt/luanti/luanti/worlds" >&2; exit 2; }
 WORLD_REAL="$(realpath -e -- "$WORLD")"
 [[ "$WORLD_REAL" =~ ^/opt/luanti/luanti/worlds/[A-Za-z0-9._/-]+$ ]] || { echo "World path contains unsupported characters for systemd" >&2; exit 2; }
@@ -28,7 +30,7 @@ After=network.target tailscaled.service
 Type=simple
 User=root
 WorkingDirectory=/opt/luanti/luanti
-ExecStart=/opt/luanti/luanti/bin/luantiserver --world $WORLD_REAL --gameid $GAME_ID
+ExecStart=/opt/luanti/luanti/bin/luantiserver --world $WORLD_REAL --gameid $GAME_ID --port $PORT
 Restart=always
 RestartSec=5
 StandardOutput=append:/var/log/luanti-$ID.log
