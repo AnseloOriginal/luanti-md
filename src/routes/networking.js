@@ -80,6 +80,15 @@ export default async function networkingRoutes(app) {
     const previous = getPlayitTunnels();
     const previousByServer = new Map(previous.filter(t => t.serverId).map(t => [t.serverId, t]));
     const nextByServer = new Map(normalized.filter(t => t.serverId).map(t => [t.serverId, t]));
+    const previous = getPlayitTunnels();
+    const previousByServer = new Map(previous.filter(t => t.serverId).map(t => [t.serverId, t]));
+    const nextByServer = new Map(normalized.filter(t => t.serverId).map(t => [t.serverId, t]));
+    for (const server of servers) {
+      const current = getServerNetwork(server.id);
+      if (previousByServer.has(server.id) && !nextByServer.has(server.id) && current.announce) {
+        return reply.code(409).send({ error: 'Disable public listing for ' + server.name + ' before unassigning its Playit tunnel.' });
+      }
+    }
     const configChanges = [];
     const restartedWorlds = [];
     const pendingRestarts = [];
@@ -131,7 +140,6 @@ export default async function networkingRoutes(app) {
           publicIp:next.publicIp, publicPort:next.publicPort, tunnelConfigured:true,
         });
       } else if (previousByServer.has(server.id)) {
-        if (current.announce) return reply.code(409).send({ error: 'Disable public listing for ' + server.name + ' before unassigning its Playit tunnel.' });
         saveServerNetwork(server.id, {
           ...current, tunnelName:null, publicHostname:null, publicIp:null,
           publicPort:null, tunnelConfigured:false, announce:false, announceSendPlayers:false,
