@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+ACTION="${1:-}"
+ID="${2:-}"
+[[ "$ACTION" =~ ^(start|stop|restart|status)$ ]] || { echo "Invalid action" >&2; exit 2; }
+[[ "$ID" =~ ^[a-z0-9][a-z0-9-]{0,31}$ ]] || { echo "Invalid server ID" >&2; exit 2; }
+exec /usr/bin/systemctl "$ACTION" "luanti-$ID.service"
