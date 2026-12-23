@@ -7,7 +7,7 @@ import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createWriteStream } from 'node:fs';
 import yauzl from 'yauzl';
-import { DATA_DIR, getServers } from '../config.js';
+import { DATA_DIR, getServers, saveServer, saveServerNetwork, getServerNetwork } from '../config.js';
 import { serviceStatus } from '../systemd.js';
 import { audit } from '../audit.js';
 
@@ -22,6 +22,8 @@ const GAME_ID = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 const BRANCH = /^[A-Za-z0-9._/-]{1,120}$/;
 
 export function validGameId(value) { return typeof value === 'string' && GAME_ID.test(value) && !value.includes('..'); }
+export function validWorldName(value) { return typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9 _.-]{0,63}$/.test(value.trim()) && value === value.trim() && value.trim() !== '.' && value.trim() !== '..'; }
+export function validServerPort(value) { return Number.isInteger(value) && value >= 1024 && value <= 65535; }
 export function validBranch(value) { return typeof value === 'string' && BRANCH.test(value) && !value.startsWith('/') && !value.endsWith('/') && !value.includes('..') && !value.includes('//'); }
 export function normalizeRepository(value) {
   if (typeof value !== 'string') throw new Error('Enter a GitHub repository URL.');
@@ -305,6 +307,46 @@ export default async function gamesRoutes(app) {
     }
   });
 
+  app.post('/api/games/:id/worlds', async (req, reply) => {
+    const gameId = req.params.id;
+    if (!validGameId(gameId)) return reply.code(400).send({ error: 'Invalid game ID.' });
+    let worldDir = null;
+    try {
+      const installed = await installedInfo(gameId);
+      if (!installed.installed) return reply.code(409).send({ error: 'Install this game before creating a world.' });
+      const name = String(req.body?.name || '').trim();
+      if (!validWorldName(name)) return reply.code(400).send({ error: 'Use 1–64 characters: letters, numbers, spaces, dots, hyphens or underscores.' });
+      const worldsRoot = path.resolve(process.env.LUANTI_WORLDS_DIR || '/opt/luanti/luanti/worlds');
+      await fs.mkdir(worldsRoot, { recursive: true });
+      const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24) || 'world';
+      const existing = new Set(getServers().map(server => server.id));
+      let serverId = slug;
+      let suffix = 2;
+      while (existing.has(serverId) || await fs.stat(path.join(worldsRoot, serverId)).then(() => true).catch(() => false)) {
+        const tail = '-' + suffix++;
+        serverId = slug.slice(0, 32 - tail.length) + tail;
+      }
+      const requestedPort = req.body?.port === undefined || req.body?.port === '' ? null : Number(req.body.port);
+      if (requestedPort !== null && !validServerPort(requestedPort)) return reply.code(400).send({ error: 'Port must be a number between 1024 and 65535.' });
+      const usedPorts = new Set(getServers().map(server => getServerNetwork(server.id).localPort));
+      let port = requestedPort || 30000;
+      if (requestedPort === null) while (usedPorts.has(port) && port < 65535) port++;
+      if (usedPorts.has(port)) return reply.code(409).send({ error: 'That local port is already assigned to another server.' });
+      worldDir = path.join(worldsRoot, serverId);
+      await fs.mkdir(worldDir, { recursive: false, mode: 0o750 });
+      const metadata = ['# Luanti world metadata', 'gameid = ' + gameId, 'backend = sqlite3', 'player_backend = sqlite3', 'auth_backend = sqlite3', ''].join('\n');
+      await fs.writeFile(path.join(worldDir, 'world.mt'), metadata, { flag: 'wx', mode: 0o640 });
+      await exec('sudo', ['-n', '/usr/local/sbin/luanti-dashboard-provision', serverId, worldDir, String(port)], { timeout: 30000 });
+      const server = saveServer({ id: serverId, name, worldDir, unit: 'luanti-' + serverId + '.service', systemd: 'system', sudo: true });
+      saveServerNetwork(serverId, { ...getServerNetwork(serverId), localPort: port });
+      audit(req.user, serverId, 'world created from installed game: ' + gameId);
+      return reply.code(201).send({ ok: true, server: { id: server.id, name: server.name, worldDir }, gameId, port, unit: server.unit });
+    } catch (error) {
+      if (worldDir) await fs.rm(worldDir, { recursive: true, force: true }).catch(() => {});
+      const detail = String(error.stderr || error.message || 'World creation failed').trim();
+      return reply.code(detail.includes('already exists') ? 409 : 400).send({ error: detail });
+    }
+  });
   app.delete('/api/games/:id', async (req, reply) => {
     const id = req.params.id;
     if (!validGameId(id)) return reply.code(400).send({ error: 'Invalid game ID.' });

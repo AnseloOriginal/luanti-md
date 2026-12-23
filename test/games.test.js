@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 const testData = fs.mkdtempSync(path.join(os.tmpdir(), 'luanti-md-games-test-'));
 process.env.DASHBOARD_DATA = testData;
-const { normalizeRepository, validGameId, validBranch, parseGameConfig } = await import('../src/routes/games.js');
+const { normalizeRepository, validGameId, validBranch, parseGameConfig, validWorldName, validServerPort } = await import('../src/routes/games.js');
 const { authorizeRequest } = await import('../src/permissions.js');
 
 test('game IDs are safe Luanti folder names', () => {
@@ -50,3 +50,13 @@ test('GitHub game management endpoints are Owner-only', () => {
 });
 
 test.after(() => fs.rmSync(testData, { recursive: true, force: true }));
+
+test('world creation validates names and ports', () => {
+  assert.equal(validWorldName('Unchie Survival'), true);
+  assert.equal(validWorldName('My World 2'), true);
+  for (const value of ['', '../escape', 'a/b', ' leading', 'x'.repeat(65), 'bad:name']) assert.equal(validWorldName(value), false, value);
+  assert.equal(validServerPort(30000), true);
+  assert.equal(validServerPort(1023), false);
+  assert.equal(validServerPort(65536), false);
+  assert.equal(validServerPort('30000'), false);
+});

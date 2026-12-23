@@ -229,3 +229,8 @@ button.slot:hover { background: #3a6bcb; }
 
 .game-backups { margin-top:12px; padding-top:10px; border-top:1px solid var(--line); display:grid; gap:8px; }
 .game-backup-list { display:flex; flex-wrap:wrap; gap:6px; }
+
+/* ---------- create worlds from installed games ---------- */
+.world-create-form { display:grid; gap:10px; max-width:560px; margin-top:16px; padding:14px; border:1px solid var(--line); background:var(--bg); }
+.world-create-form .setup-field { margin:0; }
+.world-create-form .sub { margin:0; }
