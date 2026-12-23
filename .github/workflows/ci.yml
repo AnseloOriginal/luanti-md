@@ -18,7 +18,8 @@ jobs:
       # Install exactly what package-lock.json pins. This fails if the lockfile and package.json disagree,
       # instead of CI silently regenerating and committing a lockfile with newer dependency versions.
       - run: npm ci
-      - name: Syntax-check deployment helpers\n        run: bash -n deploy/luanti-dashboard-provision deploy/luanti-dashboard-service-control\n      - name: Syntax-check application JavaScript
+      - name: Syntax-check deployment helpers
+        run: bash -n deploy/luanti-dashboard-provision deploy/luanti-dashboard-service-control\n      - name: Syntax-check application JavaScript
         run: find src public/js test test-support -name '*.js' -print0 | xargs -0 -n1 node --check
       - name: Enforce production dependency security
         run: npm audit --omit=dev
