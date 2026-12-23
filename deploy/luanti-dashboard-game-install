@@ -25,7 +25,7 @@ case "$ACTION" in
     TOKEN="$ARG"
     [[ "$TOKEN" =~ ^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$ ]] || { echo "Invalid staging token."; exit 2; }
     STAGE="$STAGING_ROOT/$GAME_ID-$TOKEN/payload"
-    [[ -d "$STAGE" && ! -L "$STAGE" ]] || { echo "Validated staging folder not found."; exit 3; }
+    [[ -d "$STAGING_ROOT" && ! -L "$STAGING_ROOT" && -d "$STAGING_ROOT/$GAME_ID-$TOKEN" && ! -L "$STAGING_ROOT/$GAME_ID-$TOKEN" && -d "$STAGE" && ! -L "$STAGE" ]] || { echo "Validated staging folder not found or staging path is unsafe."; exit 3; }
     [[ -f "$STAGE/game.conf" && ! -L "$STAGE/game.conf" ]] || { echo "Staged content is not a Luanti game (game.conf missing)."; exit 4; }
     [[ -f "$STAGE/.luanti-md-source.json" && ! -L "$STAGE/.luanti-md-source.json" ]] || { echo "Game source metadata is missing."; exit 4; }
     if find "$STAGE" -type l -print -quit | grep -q .; then echo "Symbolic links are not allowed in staged games."; exit 4; fi
@@ -43,6 +43,8 @@ case "$ACTION" in
     trap cleanup EXIT
     cp -a -- "$STAGE" "$TEMP"
     [[ -f "$TEMP/game.conf" && ! -L "$TEMP/game.conf" ]] || { echo "Copied game failed validation."; exit 6; }
+    if find "$TEMP" -type l -print -quit | grep -q .; then echo "Copied game contains a symbolic link."; exit 6; fi
+    if find "$TEMP" ! -type d ! -type f -print -quit | grep -q .; then echo "Copied game contains an unsupported file type."; exit 6; fi
     if [[ -d "$TARGET" ]]; then mv -- "$TARGET" "$BACKUP"; fi
     if ! mv -- "$TEMP" "$TARGET"; then
       if [[ -d "$BACKUP" && ! -e "$TARGET" ]]; then mv -- "$BACKUP" "$TARGET"; fi
@@ -60,6 +62,7 @@ case "$ACTION" in
     BACKUP="$BACKUP_ROOT/$BACKUP_NAME"
     TARGET="$GAMES_DIR/$GAME_ID"
     [[ -d "$BACKUP" && ! -L "$BACKUP" && -f "$BACKUP/game.conf" && ! -L "$BACKUP/game.conf" ]] || { echo "Game backup is missing or invalid."; exit 3; }
+    if find "$BACKUP" -type l -print -quit | grep -q .; then echo "Backup contains a symbolic link; refusing rollback."; exit 3; fi
     [[ -d "$TARGET" && ! -L "$TARGET" ]] || { echo "Current game folder is missing or unsafe."; exit 4; }
     TOKEN="$(cat /proc/sys/kernel/random/uuid)"
     CURRENT_BACKUP="$BACKUP_ROOT/$GAME_ID-$(date -u +%Y%m%dT%H%M%SZ)-$TOKEN"
