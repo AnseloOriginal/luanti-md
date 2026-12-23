@@ -34,6 +34,25 @@ export default {
           const status = el('p', { class: 'sub' });
           const actions = el('div', { class: 'controls' });
           const backupArea = el('div', { class: 'game-backups' });
+          if (game.installed) {
+            const createForm = el('form', { class: 'world-create-form' });
+            const worldName = el('input', { class: 'field', required: true, maxlength: 64, placeholder: 'e.g. Unchie Survival' });
+            const port = el('input', { class: 'field', type: 'number', min: 1024, max: 65535, placeholder: 'Automatic port' });
+            const createStatus = el('p', { class: 'sub' });
+            const create = el('button', { class: 'btn primary small', type: 'submit' }, 'Create world');
+            createForm.append(el('strong', {}, 'Create a world with this game'), el('label', { class: 'setup-field' }, el('span', {}, 'World name'), worldName), el('label', { class: 'setup-field' }, el('span', {}, 'Local server port (optional)'), port), create, createStatus);
+            createForm.addEventListener('submit', async event => {
+              event.preventDefault(); create.disabled = true; createStatus.textContent = 'Creating world and registering its server…';
+              try {
+                const result = await api('/games/' + encodeURIComponent(game.id) + '/worlds', { method: 'POST', body: { name: worldName.value.trim(), port: port.value || undefined } });
+                createStatus.textContent = 'Created and registered. Port ' + result.port + '. Opening the new server…';
+                toast('World created successfully');
+                location.hash = '#/' + encodeURIComponent(result.server.id) + '/overview';
+                setTimeout(() => location.reload(), 250);
+              } catch (error) { createStatus.textContent = error.message; create.disabled = false; }
+            });
+            card.append(createForm);
+          }
           if (game.repository) {
             const check = el('button', { class: 'btn small', type: 'button' }, 'Check updates');
             const update = el('button', { class: 'btn primary small', type: 'button', disabled: true }, game.installed ? 'Update game' : 'Install game');
