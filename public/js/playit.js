@@ -33,6 +33,7 @@ export default {
             el('span', { class:'chip ' + ('state-unknown') }, tunnel.configured ? 'Configured' : 'Empty')),
           el('dl', { class:'facts' },
             el('dt', {}, 'Assignment'), el('dd', {}, tunnel.serverName || 'Unassigned'),
+            el('dt', {}, 'Local/origin UDP port'), el('dd', {}, tunnel.localPort ? String(tunnel.localPort) : 'Not recorded'),
             el('dt', {}, 'Public endpoint'), el('dd', {}, tunnel.publicHostname ? tunnel.publicHostname + ':' + tunnel.publicPort : 'Not configured'),
             el('dt', {}, 'Public IP'), el('dd', {}, tunnel.publicIp || 'Not recorded'),
             el('dt', {}, 'Tunnel name'), el('dd', {}, tunnel.name || '—'),
