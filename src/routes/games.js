@@ -22,6 +22,8 @@ const GAME_ID = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 const BRANCH = /^[A-Za-z0-9._/-]{1,120}$/;
 
 export function validGameId(value) { return typeof value === 'string' && GAME_ID.test(value) && !value.includes('..'); }
+export function validWorldName(value) { return typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9 _.-]{0,63}$/.test(value.trim()) && value.trim() !== '.' && value.trim() !== '..'; }
+export function validServerPort(value) { return Number.isInteger(value) && value >= 1024 && value <= 65535; }
 export function validBranch(value) { return typeof value === 'string' && BRANCH.test(value) && !value.startsWith('/') && !value.endsWith('/') && !value.includes('..') && !value.includes('//'); }
 export function normalizeRepository(value) {
   if (typeof value !== 'string') throw new Error('Enter a GitHub repository URL.');
@@ -313,7 +315,7 @@ export default async function gamesRoutes(app) {
       const installed = await installedInfo(gameId);
       if (!installed.installed) return reply.code(409).send({ error: 'Install this game before creating a world.' });
       const name = String(req.body?.name || '').trim();
-      if (!name || name.length > 64 || /[\\/\\0]/.test(name) || name === '.' || name === '..') return reply.code(400).send({ error: 'Enter a world name (1–64 characters). Slashes are not allowed.' });
+      if (!validWorldName(name)) return reply.code(400).send({ error: 'Use 1–64 characters: letters, numbers, spaces, dots, hyphens or underscores.' });
       const worldsRoot = path.resolve(process.env.LUANTI_WORLDS_DIR || '/opt/luanti/luanti/worlds');
       await fs.mkdir(worldsRoot, { recursive: true });
       const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24) || 'world';
@@ -325,7 +327,7 @@ export default async function gamesRoutes(app) {
         serverId = slug.slice(0, 32 - tail.length) + tail;
       }
       const requestedPort = req.body?.port === undefined || req.body?.port === '' ? null : Number(req.body.port);
-      if (requestedPort !== null && (!Number.isInteger(requestedPort) || requestedPort < 1024 || requestedPort > 65535)) return reply.code(400).send({ error: 'Port must be a number between 1024 and 65535.' });
+      if (requestedPort !== null && !validServerPort(requestedPort)) return reply.code(400).send({ error: 'Port must be a number between 1024 and 65535.' });
       const usedPorts = new Set(getServers().map(server => getServerNetwork(server.id).localPort));
       let port = requestedPort || 30000;
       if (requestedPort === null) while (usedPorts.has(port) && port < 65535) port++;
