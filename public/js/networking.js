@@ -1,4 +1,4 @@
-import { el, add, clear, toast } from './dom.js';
+import { el, add, clear, toast, confirmDialog } from './dom.js';
 import { api } from './api.js';
 
 export default {
@@ -64,6 +64,21 @@ export default {
     async function savePool() {
       save.disabled = true;
       try {
+        const changingWorlds = slots.filter(slot => {
+          if (!slot.assigned.value) return false;
+          const server = servers.find(item => item.id === slot.assigned.value);
+          return !server || Number(server.localPort) !== Number(slot.localPort.value);
+        }).map(slot => servers.find(item => item.id === slot.assigned.value)?.name || slot.assigned.value);
+        if (changingWorlds.length) {
+          const accepted = await confirmDialog({
+            title:'Apply Playit origin ports?',
+            body:'The dashboard will change the Luanti listening port for: ' + changingWorlds.join(', ') +
+              '. Any running world that changes port will restart and disconnect its players. Stopped worlds will use the new port next time they start.',
+            confirmLabel:'Apply and restart if needed',
+            danger:true,
+          });
+          if (accepted === null) return;
+        }
         const tunnels = slots.map(slot => ({
           slot:slot.slot, name:slot.name.value, publicHostname:slot.host.value,
           publicIp:slot.ip.value, publicPort:slot.port.value || null, localPort:slot.localPort.value || null,
