@@ -80,9 +80,6 @@ export default async function networkingRoutes(app) {
     const previous = getPlayitTunnels();
     const previousByServer = new Map(previous.filter(t => t.serverId).map(t => [t.serverId, t]));
     const nextByServer = new Map(normalized.filter(t => t.serverId).map(t => [t.serverId, t]));
-    const previous = getPlayitTunnels();
-    const previousByServer = new Map(previous.filter(t => t.serverId).map(t => [t.serverId, t]));
-    const nextByServer = new Map(normalized.filter(t => t.serverId).map(t => [t.serverId, t]));
     for (const server of servers) {
       const current = getServerNetwork(server.id);
       if (previousByServer.has(server.id) && !nextByServer.has(server.id) && current.announce) {
