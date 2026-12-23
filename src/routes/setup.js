@@ -36,7 +36,7 @@ export default async function setupRoutes(app) {
       const resolvedWorld = await fs.realpath(worldDir);
       const resolvedRoot = await fs.realpath(worldRoot).catch(() => null);
       const insideManagedWorlds = resolvedRoot && resolvedWorld.startsWith(resolvedRoot + path.sep);
-      if (!body.unit && insideManagedWorlds) {
+      if (insideManagedWorlds && (!body.unit || (String(body.unit).startsWith('luanti-') && body.unit !== 'luanti.service'))) {
         try {
           await execFileAsync('sudo', ['-n', '/usr/local/sbin/luanti-dashboard-provision', String(body.id || ''), resolvedWorld], { timeout: 30000 });
           registration = { ...registration, unit: 'luanti-' + body.id + '.service', systemd: 'system', sudo: true };
