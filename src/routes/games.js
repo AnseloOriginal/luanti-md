@@ -181,7 +181,7 @@ export default async function gamesRoutes(app) {
       const configured = [];
       for (const source of sources) {
         const installed = await installedInfo(source.id);
-        configured.push({ ...sourceView(source), ...installed });
+        configured.push({ ...installed, ...sourceView(source), installed: installed.installed });
       }
       const known = new Set(configured.map(game => game.id));
       let entries = [];
