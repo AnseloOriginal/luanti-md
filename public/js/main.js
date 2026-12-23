@@ -147,7 +147,7 @@ function renderEmpty(){
     try{await api('/servers',{method:'POST',body:{id:id.value.trim(),name:name.value.trim()||id.value.trim(),worldDir:world.value.trim(),unit:unit.value.trim()||null,systemd:systemd.value,configFile:configPath.value.trim()||null,logFile:log.value.trim()||null,modsDir:mods.value.trim()||null}});
       toast('Server added');await refreshServers();location.hash = '#/' + encodeURIComponent(id.value.trim()) + '/overview';
     }catch(err){note.textContent=err.message;}
-  }},field('Server ID',id),field('Display name',name),field('World directory',world),field('systemd unit',unit),field('Service type',systemd),field('Configuration file',configPath),field('Log file',log),field('Server mods directory',mods),field('Use sudo for system service control',sudo),el('button',{class:'btn primary',type:'submit'},'Add server'),note);
+  }},field('Server ID',id),field('Display name',name),field('World directory',world),field('systemd unit',unit),field('Service type',systemd),field('Configuration file',configPath),field('Log file',log),field('Server mods directory',mods),el('p',{class:'sub'},'System services use non-interactive sudo. The dashboard account needs a narrowly scoped NOPASSWD rule for this exact systemd unit.'),el('button',{class:'btn primary',type:'submit'},'Add server'),note);
   const discover=el('button',{class:'btn',type:'button',onclick:async()=>{
     note.textContent='Searching common Luanti locations…';
     try{const d=await api('/setup/discover');clear(discovered);
