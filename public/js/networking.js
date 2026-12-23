@@ -9,11 +9,11 @@ export default {
     const save = el('button', { class:'btn primary', type:'button', disabled:!owner, onclick:savePool }, 'Save tunnel pool');
     const reload = el('button', { class:'btn', type:'button', onclick:load }, 'Reload');
     add(root,
-      el('p', { class:'sub' }, 'Manage the four UDP tunnel slots available on the Playit Free plan. Create or edit tunnels in Playit, then record their public endpoints here and assign each tunnel to one world.'),
+      el('p', { class:'sub' }, 'Manage the four UDP tunnel slots available on the Playit Free plan. Create or edit tunnels in Playit, then record each tunnel’s public endpoint and Local Port here before assigning it to a world.'),
       el('p', { class:'notice' }, 'The dashboard does not create tunnels or verify individual tunnel connectivity. It records your Playit configuration and checks the shared local agent separately.'),
       status, list, el('div', { class:'actions' }, save, reload),
       !owner ? el('p', { class:'sub' }, 'Only the Owner can edit tunnel details or assign worlds.') : null,
-      el('p', { class:'sub' }, 'Create Custom UDP tunnels in ', el('a', { href:'https://playit.gg/account/tunnels', target:'_blank', rel:'noopener noreferrer' }, 'Playit tunnel settings'), '. Use 127.0.0.1 as the origin host and the selected world’s local UDP port as its origin port.'),
+      el('p', { class:'sub' }, 'Create Custom UDP tunnels in ', el('a', { href:'https://playit.gg/account/tunnels', target:'_blank', rel:'noopener noreferrer' }, 'Playit tunnel settings'), '. Use 127.0.0.1 as the origin host. Enter the tunnel’s Local Port in its slot above; assigning it makes that world listen on the same local port.'),
     );
 
     let slots = [];
