@@ -64,17 +64,14 @@ export default {
     async function savePool() {
       save.disabled = true;
       try {
-        const changingWorlds = slots.filter(slot => {
-          if (!slot.assigned.value) return false;
-          const server = servers.find(item => item.id === slot.assigned.value);
-          return !server || Number(server.localPort) !== Number(slot.localPort.value);
-        }).map(slot => servers.find(item => item.id === slot.assigned.value)?.name || slot.assigned.value);
-        if (changingWorlds.length) {
+        const assignedWorlds = slots.filter(slot => slot.assigned.value)
+          .map(slot => servers.find(item => item.id === slot.assigned.value)?.name || slot.assigned.value);
+        if (assignedWorlds.length) {
           const accepted = await confirmDialog({
             title:'Apply Playit origin ports?',
-            body:'The dashboard will change the Luanti listening port for: ' + changingWorlds.join(', ') +
-              '. Any running world that changes port will restart and disconnect its players. Stopped worlds will use the new port next time they start.',
-            confirmLabel:'Apply and restart if needed',
+            body:'The dashboard will ensure these worlds listen on their assigned tunnel’s Local Port: ' + assignedWorlds.join(', ') +
+              '. Any running world whose port changes will restart and disconnect its players. Stopped worlds will use the new port next time they start.',
+            confirmLabel:'Apply assignments',
             danger:true,
           });
           if (accepted === null) return;
