@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ID="${1:-}"
+WORLD="${2:-}"
+[[ "$ID" =~ ^[a-z0-9][a-z0-9-]{0,31}$ ]] || { echo "Invalid server ID" >&2; exit 2; }
+[[ "$WORLD" == /opt/luanti/luanti/worlds/* ]] || { echo "World must be inside /opt/luanti/luanti/worlds" >&2; exit 2; }
+WORLD_REAL="$(realpath -e -- "$WORLD")"
+[[ "$WORLD_REAL" =~ ^/opt/luanti/luanti/worlds/[A-Za-z0-9._/-]+$ ]] || { echo "World path contains unsupported characters for systemd" >&2; exit 2; }
+ROOT_REAL="$(realpath -e -- /opt/luanti/luanti/worlds)"
+case "$WORLD_REAL" in "$ROOT_REAL"/*) ;; *) echo "World path escapes the Luanti worlds directory" >&2; exit 2;; esac
+[[ -d "$WORLD_REAL" && -f "$WORLD_REAL/world.mt" ]] || { echo "World directory or world.mt is missing" >&2; exit 2; }
+[[ -x /opt/luanti/luanti/bin/luantiserver ]] || { echo "Luanti server binary is missing" >&2; exit 2; }
+
+GAME_ID="$(awk -F= '/^[[:space:]]*gameid[[:space:]]*=/ {gsub(/[[:space:]]/, "", $2); print $2; exit}' "$WORLD_REAL/world.mt")"
+[[ "$GAME_ID" =~ ^[A-Za-z0-9_-]{1,64}$ ]] || { echo "world.mt has no valid gameid" >&2; exit 2; }
+
+UNIT="luanti-${ID}.service"
+DEST="/etc/systemd/system/$UNIT"
+TMP="$(mktemp)"
+trap 'rm -f "$TMP"' EXIT
+cat > "$TMP" <<EOF
+[Unit]
+Description=Luanti world $ID
+After=network.target tailscaled.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/luanti/luanti
+ExecStart=/opt/luanti/luanti/bin/luantiserver --world $WORLD_REAL --gameid $GAME_ID
+Restart=always
+RestartSec=5
+StandardOutput=append:/var/log/luanti-$ID.log
+StandardError=append:/var/log/luanti-$ID.log
+
+[Install]
+WantedBy=multi-user.target
+EOF
+chmod 0644 "$TMP"
+chown root:root "$TMP"
+install -o root -g root -m 0644 "$TMP" "$DEST"
+systemctl daemon-reload
+systemctl enable "$UNIT"
+echo "$UNIT provisioned and enabled (not started)."

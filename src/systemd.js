@@ -47,6 +47,10 @@ export async function serviceStatus(server) {
 export const ACTIONS = ['start', 'stop', 'restart'];
 
 export function serviceActionInvocation(server, action) {
+  const generated = /^luanti-([a-z0-9][a-z0-9-]{0,31})\.service$/.exec(server.unit || '');
+  if (generated && server.systemd !== 'user' && server.worldDir?.startsWith('/opt/luanti/luanti/worlds/')) {
+    return { command: 'sudo', args: ['-n', '/usr/local/sbin/luanti-dashboard-service-control', action, generated[1]] };
+  }
   const args = systemctlArgs(server, action, server.unit);
   if (server.systemd === 'user') return { command: 'systemctl', args };
   // System services always use non-interactive sudo. The dashboard must never

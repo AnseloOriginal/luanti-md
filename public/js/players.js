@@ -18,6 +18,9 @@ export default {
   mount(root, ctx) {
     const id = ctx.server.id;
     const readOnly = !(ctx.permissions || []).includes('players.manage');
+    const canManageMods = (ctx.permissions || []).includes('mods.manage');
+    let bridgeStatus = null;
+    let bridgeBusy = false;
     let data = null;
     let timer = null;
     let search = '';
@@ -122,6 +125,57 @@ export default {
       );
     }
 
+    async function refreshBridge() {
+      try { bridgeStatus = await api(`/servers/${id}/dashboard-bridge`); }
+      catch (error) { bridgeStatus = { error: error.message }; }
+    }
+
+    async function manageBridge(action) {
+      const verb = action === 'install' ? 'Install' : 'Update';
+      const ok = await confirmDialog({
+        title: verb + ' dashboard_bridge?',
+        body: 'The Luanti server must be stopped. The bundled mod will be copied into this server’s configured mods directory and enabled in world.mt. Existing files are backed up before an update.',
+        confirmLabel: verb,
+      });
+      if (ok === null) return;
+      bridgeBusy = true;
+      render();
+      try {
+        const result = await api(`/servers/${id}/dashboard-bridge`, { method: 'POST', body: { action } });
+        toast(action === 'install' ? 'dashboard_bridge installed and enabled.' : 'dashboard_bridge updated and enabled.');
+        if (result.backup) toast('Previous version backed up as ' + result.backup);
+      } catch (error) {
+        toast(error.message, 'bad');
+      } finally {
+        bridgeBusy = false;
+        await refreshBridge();
+        render();
+      }
+    }
+
+    function bridgeSection() {
+      const section = el('section', { class: 'section' },
+        el('h2', {}, 'Dashboard live-player bridge'),
+        el('p', { class: 'sub' }, bridgeStatus?.error
+          ? 'Could not inspect the mod: ' + bridgeStatus.error
+          : bridgeStatus?.installed
+            ? (bridgeStatus.enabled ? 'Installed and enabled in this world.' : 'Installed, but not enabled in world.mt.') + (bridgeStatus.version ? ' Version: ' + bridgeStatus.version + '.' : '')
+            : 'Not installed. Install the bundled mod to enable live player data and player actions.'),
+      );
+      if (canManageMods && bridgeStatus && !bridgeStatus.error) {
+        section.append(el('button', {
+          class: 'btn primary',
+          type: 'button',
+          disabled: bridgeBusy,
+          onclick: () => manageBridge(bridgeStatus.installed ? 'update' : 'install'),
+        }, bridgeBusy ? 'Working…' : bridgeStatus.installed ? 'Update dashboard_bridge' : 'Install dashboard_bridge'));
+      } else if (!canManageMods) {
+        section.append(el('p', { class: 'sub' }, 'A Mod Manager, Administrator or Owner can install or update this mod.'));
+      }
+      if (bridgeStatus?.error) section.append(el('p', { class: 'sub' }, 'Check that a mods directory is configured and accessible.'));
+      return section;
+    }
+
     function render() {
       clear(body);
       if (!data) return;
@@ -166,6 +220,7 @@ export default {
       add(
         body,
         !data.live ? el('p', { class: 'notice' }, 'Live player data is unavailable. Start the server with the dashboard_bridge mod enabled to see who is online and to kick, ban or message players.') : null,
+        bridgeSection(),
         el('section', { class: 'section' }, el('h2', {}, `Online now (${online.length})`), table(['Player', 'Health', 'Position', 'Ping', 'Connected', 'Address', ''], onlineRows, data.live ? 'Nobody is online.' : '')),
         el('section', { class: 'section' }, el('h2', {}, 'Message everyone'), el('p', { class: 'sub' }, 'Appears in chat as [Server].'), sayForm),
         el(
@@ -183,6 +238,7 @@ export default {
       if (destroyed) return;
       try {
         data = await api(`/servers/${id}/players`);
+        await refreshBridge();
         const keepFocus = document.activeElement === searchInput;
         if (!keepFocus && !body.contains(document.activeElement)) render();
         else if (body.contains(document.activeElement)) {
