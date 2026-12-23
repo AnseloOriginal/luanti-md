@@ -7,7 +7,7 @@ import { restoreWorldLocalPort, writeWorldLocalPort } from '../network-config.js
 
 function validHost(value) {
   if (!value) return true;
-  if (value.length > 253 || /[\\s/:?#@]/.test(value)) return false;
+  if (value.length > 253 || /[\s/:?#@]/.test(value)) return false;
   if (net.isIP(value)) return true;
   return value.split('.').every(label => /^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$/.test(label));
 }
