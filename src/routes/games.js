@@ -75,7 +75,8 @@ async function downloadAndExtract(source, id, token) {
   const archive = path.join(work, 'source.zip');
   const payload = path.join(work, 'payload');
   try {
-    const url = `https://api.github.com/repos/${source.owner}/${source.repo}/zipball/${encodeURIComponent(source.branch)}`;
+    const archiveRef = source.latestSha || source.branch;
+    const url = `https://api.github.com/repos/${source.owner}/${source.repo}/zipball/${encodeURIComponent(archiveRef)}`;
     const response = await fetch(url, {
       headers: { accept: 'application/vnd.github+json', 'user-agent': 'luanti-md-game-updater' },
       redirect: 'follow',
