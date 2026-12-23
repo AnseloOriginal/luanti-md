@@ -10,7 +10,7 @@ export function updateLocalPortText(original, localPort) {
   const currentPort = Number(parseConf(original).get('port')) || 30000;
   if (currentPort === localPort) return { content: original, currentPort, changed: false };
 
-  const lines = original.split(/\r?\n/);
+  const lines = original ? original.split(/\r?\n/) : [];
   const matcher = /^\s*port\s*=/;
   let found = false;
   const next = [];
