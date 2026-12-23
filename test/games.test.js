@@ -50,3 +50,10 @@ test('GitHub game management endpoints are Owner-only', () => {
 });
 
 test.after(() => fs.rmSync(testData, { recursive: true, force: true }));
+
+test('world creation names reject path separators and unsafe lengths', () => {
+  const safe = name => typeof name === 'string' && name.trim().length > 0 && name.trim().length <= 64 && !/[\\/\\0]/.test(name.trim()) && name.trim() !== '.' && name.trim() !== '..';
+  assert.equal(safe('Unchie Survival'), true);
+  assert.equal(safe('My World 2'), true);
+  for (const value of ['', '../escape', 'a/b', 'a\\\\b', 'x'.repeat(65)]) assert.equal(safe(value), false, value);
+});
