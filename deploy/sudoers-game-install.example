@@ -1,0 +1,3 @@
+# Install as /etc/sudoers.d/luanti-dashboard-games after validating with visudo.
+# The root-owned helper validates the game ID and staging token and only writes under the configured Luanti games directory.
+ansel ALL=(root) NOPASSWD: /usr/local/sbin/luanti-dashboard-game-install *
