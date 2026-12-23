@@ -1,7 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeRepository, validGameId, validBranch, parseGameConfig } from '../src/routes/games.js';
-import { authorizeRequest } from '../src/permissions.js';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+const testData = fs.mkdtempSync(path.join(os.tmpdir(), 'luanti-md-games-test-'));
+process.env.DASHBOARD_DATA = testData;
+const { normalizeRepository, validGameId, validBranch, parseGameConfig } = await import('../src/routes/games.js');
+const { authorizeRequest } = await import('../src/permissions.js');
 
 test('game IDs are safe Luanti folder names', () => {
   assert.equal(validGameId('unchie'), true);
@@ -41,3 +46,5 @@ test('GitHub game management endpoints are Owner-only', () => {
     }
   }
 });
+
+test.after(() => fs.rmSync(testData, { recursive: true, force: true }));
