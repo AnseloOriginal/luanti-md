@@ -46,12 +46,22 @@ export async function serviceStatus(server) {
 
 export const ACTIONS = ['start', 'stop', 'restart'];
 
+export function serviceActionInvocation(server, action) {
+  const args = systemctlArgs(server, action, server.unit);
+  if (server.systemd === 'user') return { command: 'systemctl', args };
+  // System services always use non-interactive sudo. The dashboard must never
+  // wait for a password prompt that has no interactive terminal to receive it.
+  return { command: 'sudo', args: ['-n', '/usr/bin/systemctl', ...args] };
+}
+
 export async function serviceAction(server, action) {
   if (!server.unit) return { ok: false, message: 'This server has no systemd unit configured' };
   if (!ACTIONS.includes(action)) return { ok: false, message: 'Unknown action' };
-  const args = systemctlArgs(server, action, server.unit);
-  const r = server.sudo ? await run('sudo', ['-n', 'systemctl', ...args]) : await run('systemctl', args, 60000);
+  const invocation = serviceActionInvocation(server, action);
+  const r = await run(invocation.command, invocation.args, 60000);
   if (r.ok) return { ok: true, message: `${action} requested` };
-  const hint = server.sudo && /password is required/.test(r.stderr) ? ' (sudoers rule missing, see deploy/sudoers.example)' : '';
+  const hint = invocation.command === 'sudo' && /(password is required|a password is required|not allowed to execute)/i.test(r.stderr)
+    ? ' (check the dashboard user’s NOPASSWD rule in /etc/sudoers.d/luanti-dashboard; see deploy/sudoers.example)'
+    : '';
   return { ok: false, message: (r.stderr.trim() || `systemctl ${action} failed`) + hint };
 }
