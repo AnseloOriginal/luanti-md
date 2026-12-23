@@ -22,7 +22,7 @@ const GAME_ID = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 const BRANCH = /^[A-Za-z0-9._/-]{1,120}$/;
 
 export function validGameId(value) { return typeof value === 'string' && GAME_ID.test(value) && !value.includes('..'); }
-export function validWorldName(value) { return typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9 _.-]{0,63}$/.test(value.trim()) && value.trim() !== '.' && value.trim() !== '..'; }
+export function validWorldName(value) { return typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9 _.-]{0,63}$/.test(value.trim()) && value === value.trim() && value.trim() !== '.' && value.trim() !== '..'; }
 export function validServerPort(value) { return Number.isInteger(value) && value >= 1024 && value <= 65535; }
 export function validBranch(value) { return typeof value === 'string' && BRANCH.test(value) && !value.startsWith('/') && !value.endsWith('/') && !value.includes('..') && !value.includes('//'); }
 export function normalizeRepository(value) {
