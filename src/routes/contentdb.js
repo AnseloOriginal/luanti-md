@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import yauzl from 'yauzl';
-import { getServer } from '../config.js';
+import { getServer, ROOT } from '../config.js';
 import { serviceStatus } from '../systemd.js';
 import { audit } from '../audit.js';
 
@@ -246,6 +246,100 @@ async function getModsRoot(server) {
 }
 
 export default async function contentDbRoutes(app) {
+  async function dashboardBridgeInfo(server) {
+    const root = await getModsRoot(server);
+    const target = path.join(root, 'dashboard_bridge');
+    let installed = false;
+    let version = null;
+    try {
+      const st = await fs.lstat(target);
+      if (!st.isDirectory() || st.isSymbolicLink()) throw new Error('dashboard_bridge path is not a safe directory');
+      installed = true;
+      const conf = await fs.readFile(path.join(target, 'mod.conf'), 'utf8');
+      version = conf.match(/^\\s*version\\s*=\\s*(.+)$/m)?.[1]?.trim() || null;
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+    const worldMeta = path.join(server.worldDir, 'world.mt');
+    const metaStat = await fs.lstat(worldMeta);
+    if (!metaStat.isFile() || metaStat.isSymbolicLink()) throw new Error('world.mt is not a regular file');
+    const meta = await fs.readFile(worldMeta, 'utf8');
+    const enabled = /^\\s*load_mod_dashboard_bridge\\s*=\\s*true\\s*$/mi.test(meta);
+    const bundledConf = await fs.readFile(path.join(ROOT, 'mod', 'dashboard_bridge', 'mod.conf'), 'utf8');
+    const bundledVersion = bundledConf.match(/^\\s*version\\s*=\\s*(.+)$/m)?.[1]?.trim() || null;
+    return { installed, enabled, version, bundledVersion };
+  }
+
+  app.get('/api/servers/:id/dashboard-bridge', async (req, reply) => {
+    const server = getServer(req.params.id);
+    if (!server) return reply.code(404).send({ error: 'Unknown server' });
+    try { return await dashboardBridgeInfo(server); }
+    catch (error) { return reply.code(400).send({ error: error.message }); }
+  });
+
+  app.post('/api/servers/:id/dashboard-bridge', async (req, reply) => {
+    const server = getServer(req.params.id);
+    if (!server) return reply.code(404).send({ error: 'Unknown server' });
+    const action = req.body?.action;
+    if (!['install', 'update'].includes(action)) return reply.code(400).send({ error: 'Action must be install or update.' });
+    let root, stage, backup, destination, movedExisting = false;
+    try {
+      const service = await serviceStatus(server);
+      if (!['inactive', 'failed'].includes(service.state)) {
+        return reply.code(409).send({ error: 'Stop this server first. The dashboard cannot safely verify that the world is stopped.' });
+      }
+      root = await getModsRoot(server);
+      const info = await dashboardBridgeInfo(server);
+      if (action === 'install' && info.installed) return reply.code(409).send({ error: 'dashboard_bridge is already installed. Use Update instead.' });
+      if (action === 'update' && !info.installed) return reply.code(404).send({ error: 'dashboard_bridge is not installed. Use Install instead.' });
+
+      const source = path.join(ROOT, 'mod', 'dashboard_bridge');
+      const sourceStat = await fs.stat(source);
+      if (!sourceStat.isDirectory()) throw new Error('Bundled dashboard_bridge source is missing.');
+      destination = path.join(root, 'dashboard_bridge');
+      stage = path.join(root, '.dashboard-bridge-stage-' + randomUUID());
+      await fs.cp(source, stage, { recursive: true, errorOnExist: true, force: false });
+      const recovery = path.join(root, '.luanti-md-removed');
+      await fs.mkdir(recovery, { recursive: true, mode: 0o700 });
+      const recoveryStat = await fs.lstat(recovery);
+      if (!recoveryStat.isDirectory() || recoveryStat.isSymbolicLink()) throw new Error('Mod recovery path is not a safe directory.');
+      if (info.installed) {
+        backup = path.join(recovery, 'dashboard_bridge-' + Date.now() + '-' + randomUUID().slice(0, 8));
+        await fs.rename(destination, backup);
+        movedExisting = true;
+      }
+      try {
+        await fs.rename(stage, destination);
+        stage = null;
+      } catch (error) {
+        if (movedExisting) { await fs.rename(backup, destination); movedExisting = false; }
+        throw error;
+      }
+
+      const worldMeta = path.join(server.worldDir, 'world.mt');
+      const oldMeta = await fs.readFile(worldMeta, 'utf8');
+      const metaStat = await fs.stat(worldMeta);
+      const line = 'load_mod_dashboard_bridge = true';
+      const nextMeta = /^\\s*load_mod_dashboard_bridge\\s*=.*$/mi.test(oldMeta)
+        ? oldMeta.replace(/^\\s*load_mod_dashboard_bridge\\s*=.*$/mi, line)
+        : oldMeta + (oldMeta.endsWith('\\n') || oldMeta.length === 0 ? '' : '\\n') + line + '\\n';
+      const tempMeta = worldMeta + '.dashboard-bridge-' + randomUUID();
+      try {
+        await fs.writeFile(tempMeta, nextMeta, { mode: metaStat.mode });
+        await fs.rename(tempMeta, worldMeta);
+      } catch (error) {
+        await fs.rm(tempMeta, { force: true }).catch(() => {});
+        await fs.rm(destination, { recursive: true, force: true }).catch(() => {});
+        if (movedExisting) await fs.rename(backup, destination).catch(() => {});
+        throw error;
+      }
+      audit(req.user, server.id, 'dashboard_bridge ' + action + (backup ? '; previous version backed up to ' + path.basename(backup) : ''));
+      return { ok: true, action, backup: backup ? path.basename(backup) : null, enabled: true };
+    } catch (error) {
+      if (stage) await fs.rm(stage, { recursive: true, force: true }).catch(() => {});
+      return reply.code(error.message.startsWith('Stop this server') ? 409 : 400).send({ error: error.message || 'dashboard_bridge operation failed' });
+    }
+  });
   app.get('/api/servers/:id/contentdb/search', async (req, reply) => {
     if (!getServer(req.params.id)) return reply.code(404).send({ error: 'Unknown server' });
     const query = String(req.query.q || '').trim().slice(0, 100);
