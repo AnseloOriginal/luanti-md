@@ -33,6 +33,7 @@ export default {
           const version = el('p', { class: 'sub' }, game.commit ? 'Installed commit: ' + short(game.commit) : 'Installed version is not tracked by this updater.');
           const status = el('p', { class: 'sub' });
           const actions = el('div', { class: 'controls' });
+          const backupArea = el('div', { class: 'game-backups' });
           if (game.repository) {
             const check = el('button', { class: 'btn small', type: 'button' }, 'Check updates');
             const update = el('button', { class: 'btn primary small', type: 'button', disabled: true }, game.installed ? 'Update game' : 'Install game');
@@ -74,7 +75,26 @@ export default {
             });
             actions.append(remove);
           }
-          card.append(title, detail, source, version, status, actions);
+          if (game.installed && game.repository) {
+            const backupTitle = el('strong', {}, 'Previous versions');
+            const backupItems = el('div', { class: 'game-backup-list' });
+            backupArea.append(backupTitle, backupItems);
+            api('/games/' + encodeURIComponent(game.id) + '/backups').then(({ backups }) => {
+              if (!backups.length) backupItems.append(el('p', { class: 'sub' }, 'No previous game backups yet.'));
+              for (const backup of backups) {
+                const restore = el('button', { class: 'btn small', type: 'button' }, 'Restore ' + backup.replace(game.id + '-', ''));
+                restore.addEventListener('click', async () => {
+                  const ok = await confirmDialog({ title: 'Restore previous game version?', body: 'The current game folder will be retained as another backup. All registered worlds using this game must be stopped.', confirmLabel: 'Restore version', danger: true });
+                  if (ok === null) return;
+                  restore.disabled = true;
+                  try { await api('/games/' + encodeURIComponent(game.id) + '/rollback', { method: 'POST', body: { backup } }); toast('Previous game version restored'); await load(); }
+                  catch (error) { toast(error.message, 'bad'); restore.disabled = false; }
+                });
+                backupItems.append(restore);
+              }
+            }).catch(error => backupItems.append(el('p', { class: 'sub' }, error.message)));
+          }
+          card.append(title, detail, source, version, status, actions, backupArea);
           list.append(card);
         }
       } catch (error) { list.replaceChildren(el('p', { class: 'error' }, error.message)); }
