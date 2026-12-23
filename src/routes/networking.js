@@ -4,6 +4,7 @@ import { DATA_DIR, getServers, getServerNetwork, getPlayitTunnels, savePlayitTun
 import { audit } from '../audit.js';
 import { serviceAction, serviceStatus } from '../systemd.js';
 import { restoreWorldLocalPort, writeWorldLocalPort } from '../network-config.js';
+import { readConf } from '../luanti.js';
 
 function validHost(value) {
   if (!value) return true;
@@ -84,6 +85,19 @@ export default async function networkingRoutes(app) {
       const current = getServerNetwork(server.id);
       if (previousByServer.has(server.id) && !nextByServer.has(server.id) && current.announce) {
         return reply.code(409).send({ error: 'Disable public listing for ' + server.name + ' before unassigning its Playit tunnel.' });
+      }
+    }
+    // Refuse a new origin port if another registered world is already running on it.
+    for (const [serverId, tunnel] of nextByServer) {
+      for (const other of servers) {
+        if (other.id === serverId || nextByServer.has(other.id)) continue;
+        const otherConfig = await readConf(other);
+        const otherPort = Number(otherConfig.get('port')) || getServerNetwork(other.id).localPort || 30000;
+        if (otherPort !== tunnel.localPort) continue;
+        const otherStatus = await serviceStatus(other);
+        if (otherStatus.state === 'active') {
+          return reply.code(409).send({ error: 'Local UDP port ' + tunnel.localPort + ' is already in use by running world ' + other.name + '.' });
+        }
       }
     }
     const configChanges = [];
