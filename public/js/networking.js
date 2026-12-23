@@ -25,20 +25,22 @@ export default {
       const name = el('input', { class:'field', maxlength:100, value:slot.name || '', placeholder:'e.g. Skyblock tunnel', disabled:!owner });
       const host = el('input', { class:'field', value:slot.publicHostname || '', placeholder:'example.ply.gg', disabled:!owner });
       const ip = el('input', { class:'field', value:slot.publicIp || '', placeholder:'Optional public IP', disabled:!owner });
-      const port = el('input', { class:'field', type:'number', min:1, max:65535, value:slot.publicPort || '', placeholder:'UDP port', disabled:!owner });
+      const port = el('input', { class:'field', type:'number', min:1, max:65535, value:slot.publicPort || '', placeholder:'Public UDP port', disabled:!owner });
+      const localPort = el('input', { class:'field', type:'number', min:1, max:65535, value:slot.localPort || '', placeholder:'Local/origin UDP port', disabled:!owner });
       const configured = el('input', { type:'checkbox', checked:Boolean(slot.configured), disabled:!owner });
       const assigned = el('select', { class:'field', disabled:!owner });
       assigned.append(el('option', { value:'' }, 'Unassigned'));
       for (const server of servers) assigned.append(el('option', { value:server.id }, server.name + ' · local ' + server.localPort));
       assigned.value = slot.serverId || '';
       return {
-        slot:slot.slot, name, host, ip, port, configured, assigned,
+        slot:slot.slot, name, host, ip, port, localPort, configured, assigned,
         card:el('section', { class:'section tunnel-slot' },
           el('div', { class:'tunnel-slot-head' }, el('h2', {}, 'Tunnel ' + slot.slot), el('span', { class:'chip ' + ('state-unknown') }, slot.configured ? 'Configured' : 'Empty')),
           field('Tunnel name',name),
           field('Public hostname',host,'Hostname only; do not include a protocol or port.'),
           field('Public IP',ip),
-          field('Public UDP port',port),
+          field('Public UDP port',port,'The address and port players connect to. This does not need to match the local/origin port.'),
+          field('Local/origin UDP port',localPort,'Copy the Local Port from this tunnel in Playit. When assigned, the dashboard writes this port into the world’s Luanti configuration.'),
           el('label', { class:'check-row' }, configured, el('span', {}, 'Tunnel exists in my Playit account')),
           field('Assigned world',assigned,'A world can use only one tunnel, and a tunnel can belong to only one world.'),
         ),
@@ -64,11 +66,14 @@ export default {
       try {
         const tunnels = slots.map(slot => ({
           slot:slot.slot, name:slot.name.value, publicHostname:slot.host.value,
-          publicIp:slot.ip.value, publicPort:slot.port.value || null,
+          publicIp:slot.ip.value, publicPort:slot.port.value || null, localPort:slot.localPort.value || null,
           configured:slot.configured.checked, serverId:slot.assigned.value || null,
         }));
         const result = await api('/networking', { method:'PUT', body:{ tunnels } });
-        toast('Tunnel pool saved');
+        const restarted = (result.restartedWorlds || []).map(world => world.name + ' (' + world.localPort + ')');
+        const stopped = (result.pendingRestarts || []).map(world => world.name + ' (will use ' + world.localPort + ' on next start)');
+        const details = [...restarted, ...stopped];
+        toast('Tunnel pool saved' + (details.length ? ' · ' + details.join(', ') : ''));
         slots = result.tunnels.map(buildSlot);
         await load();
       } catch (error) { toast(error.message, 'bad'); }
