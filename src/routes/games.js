@@ -32,9 +32,14 @@ export function normalizeRepository(value) {
   return { owner: match[1], repo: match[2], url: `https://github.com/${match[1]}/${match[2]}` };
 }
 export function parseGameConfig(content) {
-  const name = String(content).match(/^\s*name\s*=\s*(.+?)\s*$/mi)?.[1]?.trim();
-  if (!name) throw new Error('The repository does not contain a valid game.conf with a name field.');
-  return name;
+  const config = String(content);
+  // Luanti game.conf uses "title" for the human-readable game name.
+  // Accept "name" as a compatibility fallback for repositories using that field.
+  const title = config.match(/^\s*title\s*=\s*(.+?)\s*$/mi)?.[1]?.trim();
+  const name = config.match(/^\s*name\s*=\s*(.+?)\s*$/mi)?.[1]?.trim();
+  const displayName = title || name;
+  if (!displayName) throw new Error('The repository does not contain a valid game.conf with a title field.');
+  return displayName;
 }
 async function readSources() {
   try {
