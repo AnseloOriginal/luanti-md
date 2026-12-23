@@ -132,6 +132,7 @@ export function saveServerNetwork(id, value) {
 db.exec(`
   CREATE TABLE IF NOT EXISTS playit_tunnels (
     slot INTEGER PRIMARY KEY CHECK(slot BETWEEN 1 AND 4),
+    localPort INTEGER,
     name TEXT,
     publicHostname TEXT,
     publicIp TEXT,
@@ -142,20 +143,25 @@ db.exec(`
   );
   INSERT OR IGNORE INTO playit_tunnels(slot) VALUES(1),(2),(3),(4);
 `);
+const playitTunnelColumns = db.prepare('PRAGMA table_info(playit_tunnels)').all().map(column => column.name);
+if (!playitTunnelColumns.includes('localPort')) db.exec('ALTER TABLE playit_tunnels ADD COLUMN localPort INTEGER');
+db.exec(`UPDATE playit_tunnels SET localPort=COALESCE(
+  (SELECT localPort FROM server_network WHERE serverId=playit_tunnels.serverId),30000
+) WHERE serverId IS NOT NULL AND localPort IS NULL`);
 
 // Migrate existing per-server tunnel records into the four shared slots once.
 if (db.prepare('SELECT COUNT(*) AS n FROM playit_tunnels WHERE configured=1 OR serverId IS NOT NULL').get().n === 0) {
-  const legacyTunnels = db.prepare(`SELECT serverId,tunnelName,publicHostname,publicIp,publicPort
+  const legacyTunnels = db.prepare(`SELECT serverId,localPort,tunnelName,publicHostname,publicIp,publicPort
     FROM server_network WHERE tunnelConfigured=1 AND publicHostname IS NOT NULL AND publicPort IS NOT NULL
     ORDER BY updatedAt,serverId LIMIT 4`).all();
-  const updateTunnel = db.prepare(`UPDATE playit_tunnels SET name=?,publicHostname=?,publicIp=?,publicPort=?,
+  const updateTunnel = db.prepare(`UPDATE playit_tunnels SET localPort=?,name=?,publicHostname=?,publicIp=?,publicPort=?,
     configured=1,serverId=?,updatedAt=CURRENT_TIMESTAMP WHERE slot=?`);
-  legacyTunnels.forEach((item, index) => updateTunnel.run(item.tunnelName,item.publicHostname,item.publicIp,item.publicPort,item.serverId,index+1));
+  legacyTunnels.forEach((item, index) => updateTunnel.run(item.localPort,item.tunnelName,item.publicHostname,item.publicIp,item.publicPort,item.serverId,index+1));
 }
 
 
 export function getPlayitTunnels() {
-  return db.prepare(`SELECT t.slot,t.name,t.publicHostname,t.publicIp,t.publicPort,t.configured,t.serverId,
+  return db.prepare(`SELECT t.slot,t.localPort,t.name,t.publicHostname,t.publicIp,t.publicPort,t.configured,t.serverId,
     s.name AS serverName,t.updatedAt
     FROM playit_tunnels t LEFT JOIN servers s ON s.id=t.serverId ORDER BY t.slot`).all()
     .map(row => ({ ...row, configured: Boolean(row.configured) }));
@@ -163,9 +169,9 @@ export function getPlayitTunnels() {
 export function savePlayitTunnels(tunnels) {
   db.exec('BEGIN IMMEDIATE');
   try {
-    const update = db.prepare(`UPDATE playit_tunnels SET name=?,publicHostname=?,publicIp=?,publicPort=?,
+    const update = db.prepare(`UPDATE playit_tunnels SET localPort=?,name=?,publicHostname=?,publicIp=?,publicPort=?,
       configured=?,serverId=?,updatedAt=CURRENT_TIMESTAMP WHERE slot=?`);
-    for (const tunnel of tunnels) update.run(tunnel.name,tunnel.publicHostname,tunnel.publicIp,tunnel.publicPort,
+    for (const tunnel of tunnels) update.run(tunnel.localPort,tunnel.name,tunnel.publicHostname,tunnel.publicIp,tunnel.publicPort,
       tunnel.configured?1:0,tunnel.serverId,tunnel.slot);
     db.exec('COMMIT');
   } catch (error) {
