@@ -1,0 +1,3 @@
+# Install as /etc/sudoers.d/luanti-dashboard-worlds after adjusting the account.
+# The helpers are root-owned and validate IDs and world paths themselves.
+ansel ALL=(root) NOPASSWD: /usr/local/sbin/luanti-dashboard-provision, /usr/local/sbin/luanti-dashboard-service-control
