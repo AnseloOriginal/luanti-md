@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-RUN_USER="ansel"
 DATA_DIR="/var/lib/luanti-md"
 STAGING_ROOT="$DATA_DIR/game-staging"
 BACKUP_ROOT="$DATA_DIR/game-backups"
@@ -11,6 +10,10 @@ GAME_ID="${1:-}"
 TOKEN="${2:-}"
 [[ "$GAME_ID" =~ ^[a-z0-9][a-z0-9_-]{0,31}$ && "$GAME_ID" != *..* ]] || { echo "Invalid game ID."; exit 2; }
 [[ "$TOKEN" =~ ^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$ ]] || { echo "Invalid staging token."; exit 2; }
+
+LOCK="/run/lock/luanti-dashboard-game-$GAME_ID.lock"
+exec 9>"$LOCK"
+flock -n 9 || { echo "An installation for this game is already running."; exit 8; }
 
 STAGE="$STAGING_ROOT/$GAME_ID-$TOKEN/payload"
 [[ -d "$STAGE" && ! -L "$STAGE" ]] || { echo "Validated staging folder not found."; exit 3; }
