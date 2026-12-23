@@ -107,13 +107,14 @@ export default async function networkingRoutes(app) {
     try {
       for (const [serverId, tunnel] of nextByServer) {
         const server = serverById.get(serverId);
-        const status = await serviceStatus(server);
-        if (server.unit && status.state === 'unknown') {
-          throw new Error('Could not determine whether ' + server.name + ' is running: ' + (status.error || 'systemd status is unknown'));
-        }
-
         const change = await writeWorldLocalPort(server, tunnel.localPort, path.join(DATA_DIR, 'backups', server.id));
         if (!change.changed) continue;
+
+        const status = await serviceStatus(server);
+        if (server.unit && status.state === 'unknown') {
+          await restoreWorldLocalPort(server, change);
+          throw new Error('Could not determine whether ' + server.name + ' is running: ' + (status.error || 'systemd status is unknown'));
+        }
         configChanges.push({ server, change, wasActive:status.state === 'active' });
 
         if (status.state === 'active') {
